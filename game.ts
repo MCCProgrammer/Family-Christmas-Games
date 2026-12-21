@@ -84,6 +84,11 @@ export function rank(best: Record<string, number>, timed: boolean) {
 }
 const uid = () => Math.random().toString(36).slice(2, 12)
 const validName = (name: string) => typeof name === 'string' && name.trim() && name.length <= 48
+const validPhoto = (value: unknown, limit: number) =>
+  value === undefined ||
+  (typeof value === 'string' &&
+    value.length < limit &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value))
 export function change(s: Room, a: Action, now = Date.now()): Room {
   const { teams, members, games, round } = s
   const hasTeam = (id: string) => teams.some((t) => t.id === id)
@@ -100,8 +105,15 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         return s
       return { ...s, view: a.view }
     case 'member':
-      if (validName(a.name) && avatars.includes(a.avatar))
-        return { ...s, members: [...members, { id: uid(), name: a.name.trim(), avatar: a.avatar }] }
+      if (validName(a.name) && avatars.includes(a.avatar) && validPhoto(a.photo, 40000))
+        return {
+          ...s,
+          members: [...members, { id: uid(), name: a.name.trim(), avatar: a.avatar, photo: a.photo }],
+        }
+      break
+    case 'memberPhoto':
+      if (members.some((m) => m.id === a.id) && validPhoto(a.photo, 40000))
+        return { ...s, members: members.map((m) => (m.id === a.id ? { ...m, photo: a.photo } : m)) }
       break
     case 'team':
       if (validName(a.name) && colors.includes(a.color))
@@ -179,11 +191,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       }
     }
     case 'photo':
-      if (
-        hasTeam(a.team) &&
-        (!a.photo ||
-          (a.photo.length < 140000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo)))
-      )
+      if (hasTeam(a.team) && validPhoto(a.photo, 140000))
         return { ...s, teams: teams.map((t) => (t.id === a.team ? { ...t, photo: a.photo } : t)) }
       break
     case 'cheer':
@@ -280,6 +288,9 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
     case 'replay':
       if (s.clips.some((c) => c.id === a.id))
         return { ...s, replay: { id: a.id, at: now, slow: a.slow === true } }
+      break
+    case 'speed':
+      if (s.replay) return { ...s, replay: { ...s.replay, slow: a.slow === true } }
       break
     case 'closeReplay':
       return { ...s, replay: undefined }

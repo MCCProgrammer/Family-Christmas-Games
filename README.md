@@ -42,13 +42,16 @@ O servidor precisa de OpenSSL para gerar o certificado local. A chave de assinat
 - **Mosaico** mostra até quatro ângulos identificados de CAM 01 a CAM 04. **Duelo** mostra as duas primeiras câmaras. Toca numa câmara para a ampliar ou em **Rodar** para alternar as câmaras ativas de 10 em 10 segundos. **Jogo** volta ao marcador. O vídeo continua a chegar ao Mac enquanto a câmara estiver ligada.
 - O cronómetro e os resultados aparecem no direto durante o duelo. Usa o comando para marcar tempos, porque a transmissão para a box pode ter atraso. O direto fica sem som na televisão para evitar eco.
 - Em **Foto de equipa**, escolhe uma equipa e uma câmara. Após a contagem decrescente de três segundos, a imagem aparece na equipa, na classificação e no pódio.
+- O **Replay em câmara lenta no fim do duelo** fica ativo por predefinição em **Câmaras**. Nos jogos de tempo, ao tocares em **Terminou!** para a segunda equipa, a TV mostra os últimos cinco segundos disponíveis em mosaico a 0,5×, sem som. O comando permite saltar a preparação, mudar para **Normal · 1×** ou fechar o replay. No fim, regressas ao ecrã anterior e podes **Guardar resultados**. A pausa e os jogos de pontos não disparam esta repetição.
+- Para o replay automático, mantém o separador da TV aberto com pelo menos uma dashcam em direto e o FFmpeg instalado no computador. Não é preciso ligar o microfone. Se nenhuma câmara tiver vídeo pronto, podes seguir o jogo. Em **Câmaras → Replays** podes rever cada ângulo em separado, com até 15 segundos.
 - **Guardar últimos 15 s** guarda um excerto de cada ângulo disponível. O Chrome do Mac mantém gravações temporárias sobrepostas de até 32 segundos em memória, sem criar um vídeo contínuo da noite. No início, o excerto pode ser mais curto. Os ângulos são agrupados por hora de captura e podem ter pequenas diferenças de sincronização.
 - Com pelo menos um microfone autorizado, ativa **Guardar picos de som**. O telemóvel deteta uma subida sobre o ruído ambiente e o Mac guarda os ângulos três segundos depois. Há um intervalo de 25 segundos entre deteções automáticas. Escolhe o ângulo e toca em **TV** ou **0,5×**. Cada ângulo ocupa um dos 12 lugares de replay. As fotos e os excertos guardados são partilhados com a sala.
 - A rede deve permitir ligações diretas entre os dispositivos. Se a transmissão falhar, verifica a rede privada, as permissões e o separador da TV. Não há servidor externo de retransmissão. Cada telemóvel pede vídeo até cerca de 720p a 24 imagens por segundo, conforme o equipamento e a rede.
 
 ## Jogar
 
-- Em **Família**, adiciona os nomes e avatares. Em **Equipas**, cria as equipas e escolhe os jogadores ou usa **Sortear equipas**. O sorteio cria duas equipas se ainda não existirem. Também podes jogar só com nomes de equipa.
+- Em **Família**, indica o nome e escolhe **Foto do jogador** ou um ícone. Para quem já está inscrito, toca na câmara ao lado do nome. **Usar ícone** retira a foto. Em **Equipas**, cria as equipas e escolhe os jogadores ou usa **Sortear equipas**. O sorteio cria duas equipas se ainda não existirem. Também podes jogar só com nomes de equipa.
+- Em **Equipas → Foto da equipa**, escolhe a fotografia de grupo. Também podes tirá-la pelo comando em **Câmaras → Foto de equipa**. No **Pódio final**, a foto da equipa vencedora aparece em destaque com os nomes dos jogadores. Sem foto de grupo, aparecem os retratos ou os ícones. Em caso de empate, as equipas em primeiro lugar partilham o destaque.
 - Em **Jogos**, escolhe uma das quatro sugestões ou cria um desafio. Lê as regras, escolhe duas equipas e inicia o duelo. Em jogos de tempo, marca a chegada de cada equipa. Em jogos de pontos, usa + e − ou escreve o resultado.
 - Guarda o duelo e repete com outras equipas. Ao atribuir pontos, conta o melhor resultado de cada equipa. Para N equipas participantes, o primeiro lugar recebe N+1, o segundo N−1 e os restantes menos um ponto por lugar. Os empates recebem a mesma classificação e pontuação.
 - Em **Classificação**, consulta o histórico ou anuncia o **Pódio final**. Para recomeçar, usa **Definições → Reiniciar tudo** no painel do computador.
@@ -59,7 +62,7 @@ Pede autorização antes de gravar. As fotos são reduzidas no navegador e parti
 
 No computador, em **Momentos**, a webcam grava até dois minutos após autorização. A gravação continua ao mudar de vista no painel. Usa **Parar e analisar** para terminar antes. A câmara requer uma ação local. O comando não ativa câmaras de outros dispositivos.
 
-Os vídeos com áudio podem ter até 5 minutos e 150 MB (MOV, MP4 ou WebM). O servidor mede o nível RMS em janelas de 200 ms e recorta até 8 segundos em torno do pico. O valor em dBFS depende do ganho do microfone e do processamento de cada dispositivo. Não mede a pressão sonora da sala. No comando, usa **Replay na TV** para mostrar o excerto escolhido.
+Os vídeos com áudio podem ter até 5 minutos e 150 MB (MOV, MP4 ou WebM). O servidor mede o nível RMS em janelas de 200 ms e recorta até 8 segundos em torno do pico. O valor em dBFS depende do ganho do microfone e do processamento de cada dispositivo. Não mede a pressão sonora da sala. No comando, usa **Replay na TV** ou **Câmara lenta · 0,5×** para mostrar o excerto escolhido.
 
 ## Dados e limites
 

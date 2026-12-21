@@ -2,6 +2,7 @@ export interface Member {
   id: string
   name: string
   avatar: string
+  photo?: string
 }
 export interface Team {
   id: string
@@ -58,12 +59,13 @@ export interface Room {
   view: View
   round?: Round
   clips: Clip[]
-  replay?: { id: string; at: number; slow?: boolean }
+  replay?: { id: string; at: number; slow?: boolean; finish?: number }
   cheer?: { team: string; at: number }
 }
 export type Action =
   | { type: 'view'; view: View }
-  | { type: 'member'; name: string; avatar: string }
+  | { type: 'member'; name: string; avatar: string; photo?: string }
+  | { type: 'memberPhoto'; id: string; photo?: string }
   | { type: 'team'; name: string; color: string }
   | { type: 'game'; game: Omit<Game, 'id'> }
   | { type: 'remove'; group: 'members' | 'games' | 'teams'; id: string }
@@ -71,6 +73,7 @@ export type Action =
   | { type: 'photo'; team: string; photo?: string }
   | { type: 'select' | 'pick' | 'cheer' | 'done' | 'deleteClip'; id: string }
   | { type: 'replay'; id: string; slow?: boolean }
+  | { type: 'speed'; slow: boolean }
   | { type: 'start'; teams: string[] }
   | { type: 'score'; id: string; value: number }
   | { type: 'step'; id: string; delta: number }
@@ -84,16 +87,25 @@ export interface Studio {
   layout: Layout
   focus: number
   auto: boolean
+  autoFinish: boolean
+  preparing?: boolean
   screen: boolean
   saving?: number
   notice?: string
   shot?: { camera: number; team: string; at: number }
 }
-export const emptyStudio: Studio = { cameras: [], layout: 'off', focus: 0, auto: false, screen: false }
+export const emptyStudio: Studio = {
+  cameras: [],
+  layout: 'off',
+  focus: 0,
+  auto: false,
+  autoFinish: true,
+  screen: false,
+}
 export type Signal = { type: 'signal'; id: number; description: RTCSessionDescriptionInit }
 export type StudioCommand =
   | { type: 'layout'; layout: Layout; focus?: number }
-  | { type: 'auto'; on: boolean }
+  | { type: 'auto' | 'autoFinish'; on: boolean }
   | { type: 'capture' }
   | { type: 'takePhoto'; camera: number; team: string }
   | { type: 'release'; id: number }

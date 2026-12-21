@@ -22,13 +22,19 @@ export class StudioHub {
   lastCapture = 0
   pending?: ReturnType<typeof setTimeout>
   shotTimer?: ReturnType<typeof setTimeout>
-  watchdog?: ReturnType<typeof setTimeout>
-  successes = 0
+  private batches = new Map<
+    number,
+    { remaining: number; saved: number; timeout: ReturnType<typeof setTimeout> }
+  >()
+  private finishTimer?: ReturnType<typeof setTimeout>
+  private finishAt?: number
   constructor(
     private update: () => void,
     private current: () => Room | undefined,
+    private showFinish?: (at: number) => void,
   ) {}
   sync() {
+    this.state.saving = [...this.batches.values()].reduce((total, batch) => total + batch.remaining, 0)
     this.state.cameras = [...this.sources.values()].sort((a, b) => a.id - b.id)
     if (!this.state.cameras.length) {
       if (this.state.layout !== 'invite') this.state.layout = 'off'
@@ -40,6 +46,7 @@ export class StudioHub {
   }
   setScreen(ws?: WebSocket) {
     if (this.receiver === ws) return
+    this.cancelFinish()
     this.receiver = ws
     this.state.screen = !!ws
     for (const [phone, c] of this.sources) {
@@ -65,21 +72,55 @@ export class StudioHub {
     clearTimeout(this.pending)
     this.pending = undefined
     clearTimeout(this.shotTimer)
-    clearTimeout(this.watchdog)
+    this.cancelFinish()
+    for (const batch of this.batches.values()) clearTimeout(batch.timeout)
+    this.batches.clear()
     this.state = { ...emptyStudio, screen: !!this.receiver }
     this.sync()
   }
-  capture() {
-    const now = Date.now(),
+  cancelFinish() {
+    if (!this.state.preparing) return
+    clearTimeout(this.finishTimer)
+    this.finishAt = undefined
+    this.state.preparing = false
+    this.sync()
+  }
+  duelEnded() {
+    if (!this.state.autoFinish || !this.receiver || !this.state.cameras.some((c) => c.ready)) return
+    clearTimeout(this.pending)
+    this.pending = undefined
+    this.state.preparing = true
+    // Include a little of the celebration and allow for the incoming video delay.
+    this.finishTimer = setTimeout(() => {
+      if (!this.capture(true)) this.cancelFinish()
+    }, 800)
+    this.sync()
+  }
+  isSaving(at: number) {
+    return this.batches.has(at)
+  }
+  capture(finish = false) {
+    const now = Math.max(Date.now(), this.lastCapture + 1),
       room = this.current()
-    if (!room || this.state.saving || !this.receiver) return
+    // A peak or a manual save may still be encoding when the duel ends.
+    if (
+      !room ||
+      !this.receiver ||
+      this.batches.size >= 2 ||
+      (!finish && (this.state.preparing || this.state.saving))
+    )
+      return false
     const active = this.state.cameras.filter((c) => c.ready)
-    if (!active.length) return
+    if (!active.length) return false
+    if (finish) this.finishAt = now
     clearTimeout(this.pending)
     this.pending = undefined
     this.lastCapture = now
-    this.successes = 0
-    this.state.saving = active.length
+    this.batches.set(now, {
+      remaining: active.length,
+      saved: 0,
+      timeout: setTimeout(() => this.complete(now), finish ? 15000 : 90000),
+    })
     this.state.notice = 'A guardar os últimos 15 segundos…'
     for (const c of active) {
       const key = randomBytes(24).toString('base64url')
@@ -87,22 +128,30 @@ export class StudioHub {
       this.tickets.set(key, { id: c.id, name: c.name, at: now, game, audio: c.audio })
       tell(this.receiver, { type: 'saveAngle', ticket: key, id: c.id, at: now })
     }
-    this.watchdog = setTimeout(() => {
-      this.tickets.clear()
-      this.state.saving = 0
-      this.state.notice = 'Tempo esgotado. Verifica as câmaras e o FFmpeg.'
-      this.sync()
-    }, 90000)
     this.sync()
+    return true
   }
   finish(at: number, success: boolean) {
-    if (at !== this.lastCapture || !this.state.saving) return
-    if (success) this.successes++
-    if (--this.state.saving === 0) {
-      clearTimeout(this.watchdog)
-      this.state.notice = this.successes
-        ? 'Replay guardado · ' + this.successes + (this.successes === 1 ? ' ângulo' : ' ângulos')
+    const batch = this.batches.get(at)
+    if (!batch) return
+    if (success) batch.saved++
+    if (--batch.remaining === 0) this.complete(at)
+    else this.sync()
+  }
+  private complete(at: number) {
+    const batch = this.batches.get(at)
+    if (!batch) return
+    clearTimeout(batch.timeout)
+    this.batches.delete(at)
+    for (const [key, ticket] of this.tickets) if (ticket.at === at) this.tickets.delete(key)
+    if (at === this.lastCapture)
+      this.state.notice = batch.saved
+        ? 'Replay guardado · ' + batch.saved + (batch.saved === 1 ? ' ângulo' : ' ângulos')
         : 'Não foi possível guardar. Aguarda alguns segundos e verifica o FFmpeg.'
+    if (at === this.finishAt) {
+      this.finishAt = undefined
+      this.state.preparing = false
+      if (batch.saved) this.showFinish?.(at)
     }
     this.sync()
   }
@@ -151,6 +200,7 @@ export class StudioHub {
         camera.ready &&
         this.state.auto &&
         !this.pending &&
+        !this.state.preparing &&
         !this.current()?.replay &&
         Date.now() - this.lastCapture > 25000
       ) {
@@ -168,6 +218,11 @@ export class StudioHub {
         if (a.layout !== 'off' && a.layout !== 'invite' && !this.sources.size) break
         if (a.focus && source(a.focus)) this.state.focus = a.focus
         this.state.layout = a.layout
+        this.sync()
+        break
+      case 'autoFinish':
+        this.state.autoFinish = a.on === true
+        if (!this.state.autoFinish) this.cancelFinish()
         this.sync()
         break
       case 'auto':

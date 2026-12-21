@@ -1,55 +1,8 @@
 import { useState } from 'react'
-import { Shuffle, Camera, Plus, X, Trash2 } from 'lucide-react'
+import { Shuffle, Plus, X, Trash2 } from 'lucide-react'
 import { colors } from '../game'
 import { Heading, Badge, type Props } from './Common'
-import type { Team, Send } from '../types'
-
-async function compress(file: File) {
-  const url = URL.createObjectURL(file)
-  try {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    const canvas = document.createElement('canvas')
-    canvas.width = 480
-    canvas.height = 360
-    const scale = Math.max(480 / img.width, 360 / img.height)
-    const w = img.width * scale,
-      h = img.height * scale
-    canvas.getContext('2d')!.drawImage(img, (480 - w) / 2, (360 - h) / 2, w, h)
-    const result = canvas.toDataURL('image/jpeg', 0.78)
-    return result.length < 140000 ? result : canvas.toDataURL('image/jpeg', 0.48)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
-export function Photo({ team, send }: { team: Team; send: Send }) {
-  return (
-    <label className="btn soft">
-      <Camera />
-      {team.photo ? 'Trocar foto' : 'Foto da equipa'}
-      <input
-        className="file"
-        type="file"
-        accept="image/*"
-        onChange={async (e) => {
-          const file = e.target.files?.[0]
-          e.target.value = ''
-          if (!file) return
-          try {
-            const photo = await compress(file)
-            if (
-              confirm('Mostrar esta foto de ' + team.name + ' na sala e guardá-la no computador da TV?')
-            )
-              send({ type: 'photo', team: team.id, photo })
-          } catch {
-            alert('Não foi possível ler a foto. Tenta uma imagem JPEG ou PNG.')
-          }
-        }}
-      />
-    </label>
-  )
-}
+import { Photo, Portrait } from './Photos'
 export function ShuffleButton({ s, send }: Props) {
   return (
     <button
@@ -152,7 +105,7 @@ export default function TeamManager({ s, send }: Props) {
                     key={m.id}
                     onClick={() => send({ type: 'assign', team: team.id, member: m.id })}
                   >
-                    {m.avatar} {m.name}
+                    <Portrait member={m} /> {m.name}
                   </button>
                 ))}
               </div>

@@ -265,3 +265,38 @@
   height: auto;
   border-radius: 22px;
 }
+.preparing {
+  position: fixed;
+  bottom: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  width: max-content;
+  max-width: 95vw;
+  background: #082e27;
+  color: #fff9ed;
+  padding: 0.65em 1em;
+  font-weight: 700;
+  box-shadow: 0 6px 20px #0003;
+  border-radius: 1em;
+}
+.replay .live-title,
+.replay .feeds {
+  width: 100%;
+}
+.replay .live-title > span:last-child {
+  color: #ffd991;
+}
+.replay .pill {
+  border: 1px solid #fff8;
+}
+.replay .pill[aria-pressed='true'] {
+  background: #ffda8b;
+  color: #103f36;
+}
+.replay .feed video {
+  max-height: none;
+}
+.replay .size-3 .feed:last-child {
+  grid-column: span 2;
+}

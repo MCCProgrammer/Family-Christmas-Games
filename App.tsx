@@ -227,6 +227,11 @@ export default function App() {
         {(!session.receiver || (!session.studio.shot && session.studio.layout === 'off')) && (
           <Screen session={session} />
         )}
+        {session.studio.preparing && (
+          <div role="status" className="preparing">
+            A preparar o replay…
+          </div>
+        )}
         {s.replay && <Replay key={s.replay.at} session={session} />}
         <Cheer session={session} />
       </>
@@ -380,6 +385,14 @@ export default function App() {
             </div>
           )}
         </Modal>
+      )}
+      {session.studio.preparing && !guest && (
+        <div role="status" className="preparing line">
+          A preparar o replay…
+          <button className="soft" onClick={() => send({ type: 'closeReplay' })}>
+            Saltar
+          </button>
+        </div>
       )}
       {s.replay && !guest && <Replay key={s.replay.at} session={session} />}
       <Cheer session={session} />

@@ -78,3 +78,49 @@ test('um pico guarda um só conjunto de ângulos após três segundos', (t) => {
   hub.reset()
   assert.equal(hub.tickets.size, 0)
 })
+
+test('só a chegada é reproduzida, mesmo com um pico ainda em processamento', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 100000 })
+  const played: number[] = []
+  const hub = new StudioHub(
+    () => {},
+    fresh,
+    (at) => played.push(at),
+  )
+  const tv = client(),
+    camera = client()
+  hub.setScreen(tv.ws)
+  hub.duelEnded()
+  assert.ok(!hub.state.preparing)
+  hub.handle(camera.ws, 'camera', { type: 'register', name: 'Sala', audio: true })
+  hub.handle(tv.ws, 'tv', { type: 'ready', id: 1 })
+  hub.handle(tv.ws, 'tv', { type: 'auto', on: true })
+  hub.handle(camera.ws, 'camera', { type: 'loud' })
+  t.mock.timers.tick(3000)
+  const peak = hub.lastCapture
+  hub.duelEnded()
+  t.mock.timers.tick(800)
+  const arrival = hub.lastCapture
+  assert.notEqual(peak, arrival)
+  assert.equal(hub.state.saving, 2)
+  hub.finish(peak, true)
+  assert.deepEqual(played, [])
+  hub.finish(arrival, true)
+  assert.deepEqual(played, [arrival])
+  assert.equal(hub.state.saving, 0)
+  assert.ok(!hub.state.preparing)
+  hub.duelEnded()
+  t.mock.timers.tick(800)
+  hub.cancelFinish()
+  hub.finish(hub.lastCapture, true)
+  assert.deepEqual(played, [arrival])
+  hub.duelEnded()
+  t.mock.timers.tick(800)
+  hub.finish(hub.lastCapture, false)
+  assert.deepEqual(played, [arrival])
+  assert.ok(!hub.state.preparing)
+  hub.handle(tv.ws, 'tv', { type: 'autoFinish', on: false })
+  hub.duelEnded()
+  assert.ok(!hub.state.preparing)
+  hub.reset()
+})

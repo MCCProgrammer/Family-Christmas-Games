@@ -4,14 +4,10 @@ import { request } from 'node:https'
 import { readFileSync } from 'node:fs'
 
 test('quatro dashcams, direto, fotos e replays', async ({ playwright }, info) => {
-  test.setTimeout(110000)
+  test.setTimeout(145000)
   const browser = await playwright.chromium.launch({
     channel: 'chrome',
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--autoplay-policy=no-user-gesture-required',
-    ],
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
   })
   const errors: string[] = []
   try {
@@ -112,9 +108,36 @@ test('quatro dashcams, direto, fotos e replays', async ({ playwright }, info) =>
     await expect
       .poll(() => tv.locator('.overlay video').evaluate((v: HTMLVideoElement) => v.duration))
       .toBeGreaterThan(13)
+    await expect
+      .poll(() => tv.locator('.overlay video').evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0)
     await phone.getByText('Fechar replay').click()
     await phone.locator('dialog').getByText('Guardar últimos 15 s').click()
     await expect(phone.getByText('0,5×', { exact: true })).toHaveCount(8, { timeout: 35000 })
+    await expect(phone.getByLabel('Replay em câmara lenta no fim do duelo')).toBeChecked()
+    await phone.getByRole('button', { name: 'Fechar', exact: true }).click()
+    await phone.getByText('Terminou!').first().click()
+    await expect(phone.getByText('Guardar resultados')).toBeDisabled()
+    await expect(tv.locator('.overlay')).toHaveCount(0)
+    await phone.getByText('Terminou!').last().click()
+    await expect(phone.getByText('A preparar o replay…')).toBeVisible()
+    const videos = tv.locator('.replay video')
+    await expect(videos).toHaveCount(4, { timeout: 22000 })
+    await expect
+      .poll(() =>
+        videos.evaluateAll((els: HTMLVideoElement[]) =>
+          els.every(
+            (v) => v.muted && v.playbackRate === 0.5 && !v.paused && v.currentTime >= v.duration - 5.1,
+          ),
+        ),
+      )
+      .toBe(true)
+    await tv.screenshot({ path: info.outputPath('finish.png') })
+    await phone.getByRole('button', { name: 'Normal · 1×' }).click()
+    await expect.poll(() => videos.first().evaluate((v: HTMLVideoElement) => v.playbackRate)).toBe(1)
+    await expect(tv.locator('.overlay')).toHaveCount(0, { timeout: 8500 })
+    await expect(phone.getByText('Guardar resultados')).toBeEnabled()
+    await phone.getByRole('button', { name: /Câmaras/ }).click()
     await cameras[0].getByText('Desligar câmara').click()
     await expect(phone.getByText('3 de 4 em direto')).toBeVisible()
     await tv.reload()

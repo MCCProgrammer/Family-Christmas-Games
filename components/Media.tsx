@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom'
 import { Camera, Clapperboard, Heart, Play, Trash2, Video, X } from 'lucide-react'
 import { clock } from '../game'
 import { Badge, Heading } from './Common'
-import { Photo } from './TeamManager'
+import { camName } from './Dashcam'
+import { Photo } from './Photos'
 import { Timer } from './PlayGame'
 import type { Session } from '../useRoom'
 
@@ -194,10 +195,16 @@ export function Media({ session }: { session: Session }) {
               </b>
               <div>{clip.game}</div>
               {!guest && (
-                <div className="row">
+                <div className="row wrap">
                   <button className="primary" onClick={() => send({ type: 'replay', id: clip.id })}>
                     <Play />
                     Replay na TV
+                  </button>
+                  <button
+                    className="soft"
+                    onClick={() => send({ type: 'replay', id: clip.id, slow: true })}
+                  >
+                    Câmara lenta · 0,5×
                   </button>
                   <button
                     className="icon"
@@ -253,26 +260,114 @@ export function Guest({ session }: { session: Session }) {
 export function Replay({ session }: { session: Session }) {
   const { room: s, send, link } = session
   const replay = s.replay!
+  const display = link.role === 'tv' && (!session.screen || session.receiver)
+  const finish = replay.finish
+  const angles = finish
+    ? s.clips.filter((c) => c.camera && c.at === finish).sort((a, b) => a.camera! - b.camera!)
+    : []
+  const area = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+  const close = () => send({ type: 'closeReplay' })
+  const videos = () => Array.from(area.current?.querySelectorAll('video') || [])
+  const speed = replay.slow ? 0.5 : 1
+  useEffect(() => {
+    for (const video of videos()) video.playbackRate = speed
+  }, [speed, display])
+  useEffect(() => {
+    if (!finish || !display) return
+    // Never leave the TV on a broken or stalled automatic replay.
+    const timeout = setTimeout(close, 18000)
+    return () => clearTimeout(timeout)
+  }, [finish, display])
+  function advance() {
+    const players = videos().filter((v) => !v.error)
+    if (players.every((v) => v.ended)) return close()
+    if (started.current || players.some((v) => v.seeking || v.readyState < 3)) return
+    started.current = true
+    for (const v of players) void v.play().catch(() => close())
+  }
   return (
-    <div className="overlay stack">
-      {link.role === 'tv' && (!session.screen || session.receiver) ? (
+    <div ref={area} className="overlay stack replay" role="dialog" aria-modal="true" aria-label="Replay">
+      {display && finish ? (
+        <>
+          <div className="row live-title">
+            <span className="line">
+              <Clapperboard /> Replay da chegada
+            </span>
+            <span>{replay.slow ? 'Câmara lenta · 0,5×' : 'Normal · 1×'}</span>
+          </div>
+          <div className={'feeds size-' + angles.length}>
+            {angles.map((c) => (
+              <div className="feed" key={c.id}>
+                <video
+                  muted
+                  playsInline
+                  preload="auto"
+                  src={'/clips/' + c.id}
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget
+                    v.playbackRate = speed
+                    v.currentTime = Math.max(0, v.duration - 5)
+                  }}
+                  onCanPlay={advance}
+                  onSeeked={advance}
+                  onEnded={advance}
+                  onError={advance}
+                />
+                <strong>
+                  {camName(c.camera!)} {c.name}
+                </strong>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : display ? (
         <video
-          autoPlay
           playsInline
           controls
           onLoadedMetadata={(e) => {
-            e.currentTarget.playbackRate = replay.slow ? 0.5 : 1
+            const v = e.currentTarget
+            v.playbackRate = speed
+            // A TV tab opened by the controller may have no user gesture for audio.
+            void v.play().catch((error) => {
+              if (error.name !== 'NotAllowedError' || !v.isConnected) return
+              v.muted = true
+              void v.play().catch(() => {})
+            })
           }}
           src={'/clips/' + replay.id}
-          onEnded={() => send({ type: 'closeReplay' })}
+          onEnded={close}
+          onError={close}
         />
       ) : (
-        <h2>Replay na TV</h2>
+        <>
+          <Clapperboard size={50} />
+          <h2>{finish ? 'Replay da chegada' : 'Replay na TV'}</h2>
+          {finish && <b>{angles.length === 1 ? '1 ângulo' : angles.length + ' ângulos'} · Sem som</b>}
+        </>
       )}
-      <button className="soft" onClick={() => send({ type: 'closeReplay' })}>
-        <X />
-        Fechar replay
-      </button>
+      {(!display || !finish) && (
+        <div className="actions">
+          <button
+            className="pill"
+            aria-pressed={!!replay.slow}
+            onClick={() => send({ type: 'speed', slow: true })}
+          >
+            Câmara lenta · 0,5×
+          </button>
+          <button
+            className="pill"
+            aria-pressed={!replay.slow}
+            onClick={() => send({ type: 'speed', slow: false })}
+          >
+            Normal · 1×
+          </button>
+          <button className="soft" onClick={close}>
+            <X />
+            Fechar replay
+          </button>
+        </div>
+      )}
     </div>
   )
 }

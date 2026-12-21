@@ -66,3 +66,16 @@ test('deteta o som mais forte e rejeita áudio silencioso', () => {
   for (let i = 9600; i < 12800; i += 2) pcm.writeInt16LE(16384, i)
   assert.deepEqual(peakLevel(pcm), { db: -6, peak: 0.7 })
 })
+
+test('a foto é opcional, validada e pode voltar ao ícone sem mudar a equipa', () => {
+  const photo = 'data:image/jpeg;base64,abc='
+  const room = change(fresh(), { type: 'member', name: 'Joana', avatar: '🎅', photo })
+  const { id } = room.members[0]
+  assert.equal(room.members[0].photo, photo)
+  for (const invalid of ['https://example.org', 'data:image/png;base64,abc=', photo + 'a'.repeat(40000)])
+    assert.equal(change(room, { type: 'memberPhoto', id, photo: invalid }), room)
+  const restored = change(room, { type: 'memberPhoto', id })
+  assert.equal(restored.members[0].photo, undefined)
+  assert.equal(restored.members[0].avatar, '🎅')
+  assert.equal(change(restored, { type: 'memberPhoto', id, photo }).members[0].photo, photo)
+})

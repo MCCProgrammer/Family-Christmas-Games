@@ -1,3 +1,4 @@
+import { snapshot } from './Photos'
 import { useState, useRef, useEffect } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Radio, VideoOff } from 'lucide-react'
@@ -113,17 +114,7 @@ export default function Live({ session }: { session: Session }) {
       clearInterval(timer)
       const video = elements.current.get(shot.camera)
       if (!video?.videoWidth) return
-      const canvas = document.createElement('canvas')
-      canvas.width = 480
-      canvas.height = 360
-      const scale = Math.min(480 / video.videoWidth, 360 / video.videoHeight)
-      const w = video.videoWidth * scale,
-        h = video.videoHeight * scale
-      const ctx = canvas.getContext('2d')!
-      ctx.fillStyle = '#103f36'
-      ctx.fillRect(0, 0, 480, 360)
-      ctx.drawImage(video, (480 - w) / 2, (360 - h) / 2, w, h)
-      send({ type: 'photo', team: shot.team, photo: canvas.toDataURL('image/jpeg', 0.76) })
+      send({ type: 'photo', team: shot.team, photo: snapshot(video) })
     }, 80)
     return () => {
       clearInterval(timer)

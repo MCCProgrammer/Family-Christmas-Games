@@ -1,3 +1,4 @@
+import { Portrait } from './Photos'
 import { useEffect, useState } from 'react'
 import { Trophy } from 'lucide-react'
 import confetti from 'canvas-confetti'
@@ -9,6 +10,7 @@ export default function Podium({
   display = false,
   sound = true,
 }: Props & { display?: boolean; sound?: boolean }) {
+  const score = (points: number) => points + (points === 1 ? ' pt' : ' pts')
   const sorted = [...s.teams].sort((a, b) => b.points - a.points)
   const podium = sorted.filter((t) => sorted.findIndex((x) => x.points === t.points) < 3)
   const [place, setPlace] = useState(4)
@@ -51,25 +53,55 @@ export default function Podium({
       confetti.reset()
     }
   }, [])
+  const winners = podium.filter((t) => t.points === sorted[0].points)
+  const runners = podium.filter((t) => t.points !== sorted[0].points)
   return (
     <section className={display ? 'podium stack tv-final' : 'podium stack'}>
-      <Trophy size={60} />
-      <h1>{place === 1 ? 'Parabéns!' : 'Quem venceu?'}</h1>
-      <div className="actions">
-        {podium.map((t) => {
+      <div className="line">
+        <Trophy size={48} />
+        <h1>{place === 1 ? 'Parabéns!' : 'Quem venceu?'}</h1>
+      </div>
+      {place === 1 && (
+        <div className={'champions' + (winners.length > 2 ? ' many' : '')}>
+          {winners.map((t) => {
+            const players = s.members.filter((m) => t.members.includes(m.id))
+            return (
+              <article className="champion stack" key={t.id}>
+                {t.photo ? (
+                  <img className="winning-photo" src={t.photo} alt={'Equipa ' + t.name} />
+                ) : (
+                  !players.some((m) => m.photo) && <Badge team={t} />
+                )}
+                <h2>
+                  {t.name} <span>· {score(t.points)}</span>
+                </h2>
+                {!!players.length && (
+                  <div className={'roster' + (!t.photo ? ' featured' : '')}>
+                    {players.map((m) => (
+                      <span className="player" key={m.id}>
+                        <Portrait member={m} />
+                        {m.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            )
+          })}
+        </div>
+      )}
+      <div className="runners">
+        {runners.map((t) => {
           const pos = sorted.findIndex((x) => x.points === t.points) + 1
           return (
-            <div
-              key={t.id}
-              className="stack"
-              style={{ visibility: pos >= place ? 'visible' : 'hidden' }}
-            >
-              <Badge team={t} />
-              <h2>
-                {pos}º · {t.name}
-              </h2>
-              <h3>{t.points} pts</h3>
-            </div>
+            pos >= place && (
+              <div key={t.id} className="line">
+                <Badge team={t} />
+                <b>
+                  {pos}º · {t.name} · {score(t.points)}
+                </b>
+              </div>
+            )
           )
         })}
       </div>

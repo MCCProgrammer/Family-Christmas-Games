@@ -1,3 +1,4 @@
+import { Portrait } from './Photos'
 import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Cast, Copy, Gamepad2, Snowflake, Wifi } from 'lucide-react'
@@ -202,7 +203,7 @@ export default function Screen({ session }: { session: Session }) {
         {s.view === 'setup'
           ? s.members.map((m) => (
               <span className="line" key={m.id}>
-                {m.avatar} {m.name}
+                <Portrait member={m} /> {m.name}
               </span>
             ))
           : s.teams.map((t) => (
@@ -212,11 +213,14 @@ export default function Screen({ session }: { session: Session }) {
                   {t.name}
                 </span>
                 {s.view === 'teams' && (
-                  <small>
+                  <small className="actions">
                     {s.members
                       .filter((m) => t.members.includes(m.id))
-                      .map((m) => m.name)
-                      .join(' · ')}
+                      .map((m) => (
+                        <span className="player" key={m.id}>
+                          <Portrait member={m} /> {m.name}
+                        </span>
+                      ))}
                   </small>
                 )}
               </div>

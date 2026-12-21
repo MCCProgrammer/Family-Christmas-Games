@@ -32,6 +32,12 @@ const hub = new StudioHub(
         ws.send(JSON.stringify({ studio: hub.state, receiver: hub.receiver === ws }))
   },
   () => room,
+  (at) => {
+    const clip = room?.clips.find((c) => c.camera && c.at === at)
+    if (!room || !clip || room.replay) return
+    room = { ...room, replay: { id: clip.id, at: Date.now(), slow: true, finish: at } }
+    broadcast()
+  },
 )
 let room: Room | undefined
 const peers = new Map<WebSocket, string>()
@@ -101,7 +107,7 @@ const serve: RequestListener = async (req, res) => {
         dir = await mkdtemp(join(tmpdir(), 'angle-'))
         await pipeline(req, createWriteStream(join(dir, 'video')))
         const { data, db, peak } = await angle(dir, seconds, ticket.audio)
-        if (version !== generation || hub.lastCapture !== ticket.at) return void fail(409)
+        if (version !== generation || !hub.isSaving(ticket.at)) return void fail(409)
         const id = randomBytes(18).toString('base64url')
         clips.set(id, data)
         room = {
@@ -292,6 +298,13 @@ sockets.on('connection', (ws, req) => {
       const next = change(room, a)
       if (next !== room) {
         room = next
+        if (a.type === 'done' && next.round?.duel?.started === null) hub.duelEnded()
+        if (
+          ['start', 'cancel', 'discard', 'award', 'view', 'select', 'replay', 'closeReplay'].includes(
+            a.type,
+          )
+        )
+          hub.cancelFinish()
         if (
           ['view', 'award', 'discard', 'save', 'select'].includes(a.type) &&
           hub.state.layout !== 'off'

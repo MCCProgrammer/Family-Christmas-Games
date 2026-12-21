@@ -100,12 +100,20 @@ export function Director({ session }: { session: Session }) {
           </small>
           <button
             className="primary"
-            disabled={!active.length || !!saving}
+            disabled={!active.length || !!saving || studio.preparing}
             onClick={() => direct({ type: 'capture' })}
           >
             <Clapperboard />
             Guardar últimos 15 s
           </button>
+          <label className="line">
+            <input
+              type="checkbox"
+              checked={studio.autoFinish}
+              onChange={(e) => direct({ type: 'autoFinish', on: e.target.checked })}
+            />
+            Replay em câmara lenta no fim do duelo
+          </label>
           <label className="line">
             <input
               type="checkbox"
@@ -243,7 +251,7 @@ export function Remote({ session }: { session: Session }) {
       {session.studio.cameras.some((c) => c.ready) && (
         <button
           className="soft instant"
-          disabled={!!session.studio.saving}
+          disabled={!!session.studio.saving || session.studio.preparing}
           onClick={() => session.direct({ type: 'capture' })}
         >
           <Clapperboard />
