@@ -1,43 +1,81 @@
-# 🎄 Family Christmas Games
+# Natal em Família
 
-![React](https://img.shields.io/badge/React-19-1f2328?style=flat-square&logo=react&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-1f2328?style=flat-square&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-6-1f2328?style=flat-square&logo=vite&logoColor=white)
-[![GitHub Pages](https://img.shields.io/badge/play%20it-GitHub%20Pages-1f2328?style=flat-square&logo=github&logoColor=white)](https://mccprogrammer.github.io/Family-Christmas-Games/)
+Jogos físicos para a noite de Natal. A televisão mostra os jogos, o cronómetro, as fotos e as classificações. Um telemóvel serve de comando. Os outros podem apoiar as equipas e enviar fotos e vídeos.
 
-A festive web app to run your family's Christmas games: split everyone into teams, play timed or points-based challenges, keep a live scoreboard and crown the winners on an animated podium.
+![Painel dos jogos de Natal](docs/screenshot.png)
 
-▶️ **Play it:** [mccprogrammer.github.io/Family-Christmas-Games](https://mccprogrammer.github.io/Family-Christmas-Games/)
+## Preparar a sala
 
-![The "Who's playing?" screen with four family members added](docs/screenshot.png)
-
-## How it works
-
-1. **Family:** add everyone who's playing, each with a Christmas avatar.
-2. **Teams:** create teams with a colour and click on people to put them in a team.
-3. **Games:** add the challenges. Each one is either:
-   - **Time:** a stopwatch runs and the fastest team wins, or
-   - **Points:** you type in a score (e.g. "Baubles caught") and the highest wins.
-4. **Play:** pick a game and two teams for a duel.
-   - In timed games, each team taps **Done!** when it finishes.
-   - In points games, you enter each team's result.
-   - Play as many duels as you like. The best result of each team counts.
-5. **Confirm and award points:** teams are ranked and get points: every team scores, and the winner gets 2 more than second place.
-6. **Scores:** the leaderboard and the history of every game.
-7. **Final:** the podium reveals 3rd, 2nd and 1st place with a drum roll, sound effects and confetti.
-
-Everything is saved in the browser (`localStorage`), so a refresh doesn't lose the game. **Reset all** clears it for next year.
-
-## Running it locally
+No computador, usa Node.js 22 ou posterior e npm. Os replays precisam do executável `ffmpeg` com libx264 e AAC disponível no PATH. No macOS podes instalá-lo com `brew install ffmpeg`.
 
 ```bash
-npm install
-npm run dev      # http://localhost:3000
-npm run build    # static site in dist/
+npm ci
+npm start
 ```
 
-Every push to `master` builds the app and publishes it to GitHub Pages (`.github/workflows/deploy.yml`).
+1. Abre [o painel](http://localhost:3000) no Chrome do computador. Mantém o terminal aberto. A sala funciona na rede local e os recursos da interface vêm incluídos na compilação.
+2. Liga o computador, os telemóveis e a box à mesma rede privada. Evita redes de convidados com isolamento entre dispositivos. Se necessário, autoriza ligações locais ao Node na firewall.
+3. No painel, escolhe **Ligar telemóvel → Comando** e lê o QR no telemóvel de quem organiza os jogos. O comando é uma aplicação web. Só as pessoas que vão conduzir os jogos devem receber este código.
+4. Abre o ícone de transmissão e escolhe **Abrir ecrã da TV**. Se houver várias redes, escolhe o endereço Wi-Fi a que os telemóveis têm acesso. No [separador da TV](http://localhost:3000/?tv), usa o menu de transmissão do Chrome, seleciona a fonte **Separador** e escolhe a Xiaomi Box ou outro dispositivo Google Cast. Também podes arrastar o separador para uma TV ligada por HDMI e usar ecrã inteiro. Mantém o computador acordado durante os jogos.
+5. O QR visível no ecrã da TV dá acesso como convidado. Quem entra pode acompanhar resultados, apoiar equipas, enviar vídeos e alterar as fotos das equipas. Os controlos e o QR do comando ficam no painel original.
 
-## Tech
+Se o som ou o vídeo não arrancar automaticamente, interage uma vez com o separador da TV e usa os controlos de reprodução. O Chrome pode pedir autorização do macOS para transmitir. Vê a [ajuda do Google Cast](https://support.google.com/chromecast/answer/3228332?hl=pt-PT).
 
-React 19 · TypeScript · Vite · Tailwind CSS · lucide-react icons · canvas-confetti
+## Comando e dashcams
+
+Basta um comando. Os jogadores podem deixar os telemóveis de lado. No comando, escolhe um jogo, avança com **Próximo jogo**, pausa ou retoma o cronómetro e marca a chegada de cada equipa. **Câmaras** abre a realização sem interromper o duelo. Também existe um botão **Câmaras** no rodapé do painel do Mac.
+
+### Primeira ligação de uma câmara
+
+A transmissão WebRTC usa a rede local. Os navegadores dos telemóveis precisam de um contexto seguro para pedir acesso à câmara. O Mac trata disso na porta HTTPS 3443 por predefinição. O comando e os convidados continuam a usar o endereço HTTP habitual.
+
+1. Abre o [painel no Mac](http://localhost:3000), escolhe **Ligar telemóvel → Dashcam** e expande a ajuda de HTTPS. Se estás a atualizar uma sala antiga, recarrega também o [separador da TV](http://localhost:3000/?tv) no Chrome. Usa apenas um separador de TV. O último aberto é que recebe as câmaras.
+2. Com a configuração local, transfere **apenas** o certificado público [Natal.cer](http://localhost:3000/Natal.cer) do próprio Mac para cada telemóvel que vai filmar, por exemplo por AirDrop ou USB. O ficheiro também está em `certs-local/Natal.cer`. Não partilhes `server.key`, a pasta inteira ou o QR do comando.
+3. Um certificado de raiz altera a confiança do dispositivo. Instala-o só se controlas o telemóvel e confirmaste a origem. No iPhone, instala o perfil recebido e ativa a confiança em **Definições → Geral → Informações → Definições de confiança de certificados**. Consulta o [guia da Apple](https://support.apple.com/pt-pt/102390). No Android, procura **Encriptação e credenciais → Instalar um certificado → Certificado de CA**. Os menus variam por fabricante. Vê o [guia de gestão de certificados do Google](https://support.google.com/pixelphone/answer/2844832?hl=pt). Remove o certificado após o evento. Se o navegador mostrar um aviso de segurança, interrompe e confirma o certificado e a rede.
+4. Abre o separador de TV no Chrome e transmite esse separador para a box. No comando, entra em **Câmaras → Mostrar QR das câmaras na TV**. Cada telemóvel preparado lê o mesmo QR pelo Safari ou Chrome, dá um nome ao ângulo, escolhe a câmara e toca em **Iniciar direto**. O microfone é opcional. O QR normal da página inicial da TV é de convidado.
+5. Posiciona os telemóveis na horizontal, ligados à corrente, com a página em primeiro plano. O navegador tenta manter o ecrã ligado. O modo de poupança de energia, o bloqueio ou mudar de aplicação podem interromper o vídeo. Desliga cada câmara no próprio aparelho ou com o × do comando.
+
+O servidor precisa de OpenSSL para gerar o certificado local. A chave de assinatura da raiz é descartada após emitir o certificado do servidor, válido por 14 dias. A mudança de IP ou a proximidade da validade podem gerar um novo certificado no arranque. Nesse caso remove o anterior e transfere o novo. O projeto ignora `certs-local/` no Git. Em alternativa, define `CAMERA_CERT` e `CAMERA_KEY` com os caminhos de um certificado e chave que já sejam válidos para o IP escolhido. Não é feita instalação automática de certificados.
+
+### Realização em direto
+
+- **Mosaico** mostra até quatro ângulos identificados de CAM 01 a CAM 04. **Duelo** mostra as duas primeiras câmaras. Toca numa câmara para a ampliar ou em **Rodar** para alternar as câmaras ativas de 10 em 10 segundos. **Jogo** volta ao marcador. O vídeo continua a chegar ao Mac enquanto a câmara estiver ligada.
+- O cronómetro e os resultados aparecem no direto durante o duelo. Usa o comando para marcar tempos, porque a transmissão para a box pode ter atraso. O direto fica sem som na televisão para evitar eco.
+- Em **Foto de equipa**, escolhe uma equipa e uma câmara. Após a contagem decrescente de três segundos, a imagem aparece na equipa, na classificação e no pódio.
+- **Guardar últimos 15 s** guarda um excerto de cada ângulo disponível. O Chrome do Mac mantém gravações temporárias sobrepostas de até 32 segundos em memória, sem criar um vídeo contínuo da noite. No início, o excerto pode ser mais curto. Os ângulos são agrupados por hora de captura e podem ter pequenas diferenças de sincronização.
+- Com pelo menos um microfone autorizado, ativa **Guardar picos de som**. O telemóvel deteta uma subida sobre o ruído ambiente e o Mac guarda os ângulos três segundos depois. Há um intervalo de 25 segundos entre deteções automáticas. Escolhe o ângulo e toca em **TV** ou **0,5×**. Cada ângulo ocupa um dos 12 lugares de replay. As fotos e os excertos guardados são partilhados com a sala.
+- A rede deve permitir ligações diretas entre os dispositivos. Se a transmissão falhar, verifica a rede privada, as permissões e o separador da TV. Não há servidor externo de retransmissão. Cada telemóvel pede vídeo até cerca de 720p a 24 imagens por segundo, conforme o equipamento e a rede.
+
+## Jogar
+
+- Em **Família**, adiciona os nomes e avatares. Em **Equipas**, cria as equipas e escolhe os jogadores ou usa **Sortear equipas**. O sorteio cria duas equipas se ainda não existirem. Também podes jogar só com nomes de equipa.
+- Em **Jogos**, escolhe uma das quatro sugestões ou cria um desafio. Lê as regras, escolhe duas equipas e inicia o duelo. Em jogos de tempo, marca a chegada de cada equipa. Em jogos de pontos, usa + e − ou escreve o resultado.
+- Guarda o duelo e repete com outras equipas. Ao atribuir pontos, conta o melhor resultado de cada equipa. Para N equipas participantes, o primeiro lugar recebe N+1, o segundo N−1 e os restantes menos um ponto por lugar. Os empates recebem a mesma classificação e pontuação.
+- Em **Classificação**, consulta o histórico ou anuncia o **Pódio final**. Para recomeçar, usa **Definições → Reiniciar tudo** no painel do computador.
+
+## Fotos e replays
+
+Pede autorização antes de gravar. As fotos são reduzidas no navegador e partilhadas na sala. No telemóvel, abre **Momentos** para gravar com a aplicação de câmara do sistema ou enviar um vídeo da galeria. A câmara nativa pode interromper temporariamente o navegador, por isso é útil usar um telemóvel separado para filmar.
+
+No computador, em **Momentos**, a webcam grava até dois minutos após autorização. A gravação continua ao mudar de vista no painel. Usa **Parar e analisar** para terminar antes. A câmara requer uma ação local. O comando não ativa câmaras de outros dispositivos.
+
+Os vídeos com áudio podem ter até 5 minutos e 150 MB (MOV, MP4 ou WebM). O servidor mede o nível RMS em janelas de 200 ms e recorta até 8 segundos em torno do pico. O valor em dBFS depende do ganho do microfone e do processamento de cada dispositivo. Não mede a pressão sonora da sala. No comando, usa **Replay na TV** para mostrar o excerto escolhido.
+
+## Dados e limites
+
+- O painel, o comando e os convidados usam HTTP e WebSocket sem cifragem. As dashcams usam HTTPS, WSS e WebRTC. Usa uma rede doméstica de confiança e não exponhas as portas 3000 e 3443 na Internet. Os códigos mudam quando reinicias o servidor. Encerra-o com Ctrl+C.
+- O computador guarda jogadores, equipas, fotos, jogos, duelos e histórico no armazenamento local do navegador. Abre sempre o mesmo endereço e perfil. Os dados guardados na versão anterior em localhost são reutilizados. O GitHub Pages tem armazenamento separado.
+- O servidor mantém o estado em memória enquanto está ligado. Os vídeos originais são temporários e eliminados após a análise. Os últimos 12 excertos ficam em memória e podem ser vistos por todos os convidados. São apagados ao terminar o processo, reiniciar a sala ou apagar cada replay.
+- A versão estática do GitHub Pages e o servidor Vite permitem jogar num só dispositivo. A sala sincronizada, o ecrã de transmissão e o processamento de vídeo precisam de `npm start`.
+
+## Desenvolvimento
+
+```bash
+npm run dev
+npm run check
+npm test
+npm run build
+npm run e2e
+```
+
+Os testes de integração usam Chrome instalado, OpenSSL, FFmpeg e um servidor temporário nas portas 3417 e 3860. Exercitam o painel, o ecrã 16:9, o comando e o convidado com vídeo sintético e dispositivos de gravação simulados. A publicação estática continua configurada para a branch master.

@@ -1,46 +1,109 @@
-
 export interface Member {
-  id: string;
-  name: string;
-  avatar: string;
+  id: string
+  name: string
+  avatar: string
 }
-
 export interface Team {
-  id: string;
-  name: string;
-  members: string[]; // member ids
-  points: number;
-  color: string;
+  id: string
+  name: string
+  members: string[]
+  points: number
+  color: string
+  photo?: string
 }
-
 export interface Game {
-  id: string;
-  name: string;
-  type: 'time-based' | 'points-only' | 'mixed';
-  description: string;
-  scoreMetric?: string; // e.g. "Baubles caught"
+  id: string
+  name: string
+  type: 'time-based' | 'points-only' | 'mixed'
+  description: string
+  scoreMetric?: string
+  art?: string
 }
-
 export interface GameHistory {
-  gameId: string;
-  teamId: string;
-  points: number;
-  timeSpent?: number; // in seconds
-  numericScore?: number; // the metric value
-  timestamp: number;
+  gameId: string
+  teamId: string
+  points: number
+  timestamp: number
+  timeSpent?: number
+  numericScore?: number
 }
-
-export type View = 'setup' | 'teams' | 'games' | 'play' | 'scoreboard' | 'podium';
-
-export interface RoundResult {
-  teamId: string;
-  score: number; // can be points or seconds
-  secondaryScore?: number;
+export type View = 'home' | 'setup' | 'teams' | 'games' | 'play' | 'scoreboard' | 'podium' | 'media'
+export interface Duel {
+  teams: string[]
+  started: number | null
+  elapsed: number
+  values: Record<string, number>
 }
-
-export interface TeamDuelStats {
-  teamId: string;
-  laps: number[]; // timestamps of each lap
-  finished: boolean;
-  numericScore?: number;
+export interface Round {
+  game: string
+  picked?: string[]
+  best: Record<string, number>
+  duel?: Duel
 }
+export interface Clip {
+  at?: number
+  camera?: number
+  name?: string
+  audio?: boolean
+  id: string
+  db: number
+  peak: number
+  game: string
+}
+export interface Room {
+  members: Member[]
+  teams: Team[]
+  games: Game[]
+  history: GameHistory[]
+  view: View
+  round?: Round
+  clips: Clip[]
+  replay?: { id: string; at: number; slow?: boolean }
+  cheer?: { team: string; at: number }
+}
+export type Action =
+  | { type: 'view'; view: View }
+  | { type: 'member'; name: string; avatar: string }
+  | { type: 'team'; name: string; color: string }
+  | { type: 'game'; game: Omit<Game, 'id'> }
+  | { type: 'remove'; group: 'members' | 'games' | 'teams'; id: string }
+  | { type: 'assign'; team: string; member: string }
+  | { type: 'photo'; team: string; photo?: string }
+  | { type: 'select' | 'pick' | 'cheer' | 'done' | 'deleteClip'; id: string }
+  | { type: 'replay'; id: string; slow?: boolean }
+  | { type: 'start'; teams: string[] }
+  | { type: 'score'; id: string; value: number }
+  | { type: 'step'; id: string; delta: number }
+  | { type: 'shuffle' | 'pause' | 'save' | 'award' | 'cancel' | 'discard' | 'reset' | 'closeReplay' }
+export type Send = (action: Action) => void
+
+export type Layout = 'invite' | 'off' | 'grid' | 'pair' | 'rotate' | 'single'
+export type Camera = { id: number; name: string; ready: boolean; audio: boolean }
+export interface Studio {
+  cameras: Camera[]
+  layout: Layout
+  focus: number
+  auto: boolean
+  screen: boolean
+  saving?: number
+  notice?: string
+  shot?: { camera: number; team: string; at: number }
+}
+export const emptyStudio: Studio = { cameras: [], layout: 'off', focus: 0, auto: false, screen: false }
+export type Signal = { type: 'signal'; id: number; description: RTCSessionDescriptionInit }
+export type StudioCommand =
+  | { type: 'layout'; layout: Layout; focus?: number }
+  | { type: 'auto'; on: boolean }
+  | { type: 'capture' }
+  | { type: 'takePhoto'; camera: number; team: string }
+  | { type: 'release'; id: number }
+  | { type: 'register'; name: string; audio: boolean }
+  | { type: 'leaveCamera' | 'loud' }
+  | { type: 'retry' | 'ready'; id: number }
+  | Signal
+export type StudioEvent =
+  | Signal
+  | { type: 'source'; id: number }
+  | { type: 'offline' | 'released' }
+  | { type: 'saveAngle'; at: number; ticket: string; id: number }
+  | { type: 'error'; message: string }

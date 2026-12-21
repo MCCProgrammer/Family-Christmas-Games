@@ -1,130 +1,183 @@
+import { useState } from 'react'
+import { Shuffle, Camera, Plus, X, Trash2 } from 'lucide-react'
+import { colors } from '../game'
+import { Heading, Badge, type Props } from './Common'
+import type { Team, Send } from '../types'
 
-import React, { useState } from 'react';
-import { Member, Team } from '../types';
-import { ICONS, COLORS } from '../constants';
-
-interface Props {
-  members: Member[];
-  teams: Team[];
-  setTeams: React.Dispatch<React.SetStateAction<Team[]>>;
+async function compress(file: File) {
+  const url = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    img.src = url
+    await img.decode()
+    const canvas = document.createElement('canvas')
+    canvas.width = 480
+    canvas.height = 360
+    const scale = Math.max(480 / img.width, 360 / img.height)
+    const w = img.width * scale,
+      h = img.height * scale
+    canvas.getContext('2d')!.drawImage(img, (480 - w) / 2, (360 - h) / 2, w, h)
+    const result = canvas.toDataURL('image/jpeg', 0.78)
+    return result.length < 140000 ? result : canvas.toDataURL('image/jpeg', 0.48)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
 }
-
-const TeamManager: React.FC<Props> = ({ members, teams, setTeams }) => {
-  const [teamName, setTeamName] = useState('');
-  const [selectedColor, setSelectedColor] = useState(COLORS[0]);
-
-  const createTeam = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!teamName.trim()) return;
-    const newTeam: Team = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: teamName.trim(),
-      members: [],
-      points: 0,
-      color: selectedColor
-    };
-    setTeams([...teams, newTeam]);
-    setTeamName('');
-    setSelectedColor(COLORS[(teams.length + 1) % COLORS.length]);
-  };
-
-  const toggleMemberToTeam = (teamId: string, memberId: string) => {
-    setTeams(prev => prev.map(t => {
-      // If member is in this team, remove them
-      if (t.id === teamId && t.members.includes(memberId)) {
-        return { ...t, members: t.members.filter(id => id !== memberId) };
-      }
-      // If member is being added to this team
-      if (t.id === teamId) {
-        return { ...t, members: [...t.members, memberId] };
-      }
-      // Remove member from any other team they might be in
-      if (t.members.includes(memberId)) {
-        return { ...t, members: t.members.filter(id => id !== memberId) };
-      }
-      return t;
-    }));
-  };
-
-  const removeTeam = (id: string) => {
-    setTeams(teams.filter(t => t.id !== id));
-  };
-
+export function Photo({ team, send }: { team: Team; send: Send }) {
   return (
-    <div className="p-6">
-      <div className="mb-8 text-center">
-        <h2 className="text-2xl font-bold text-emerald-600 mb-2">Make the teams</h2>
-        <p className="text-slate-500">Create the teams, then click on people to add them.</p>
-      </div>
-
-      <form onSubmit={createTeam} className="bg-emerald-50 p-6 rounded-2xl mb-8 shadow-inner">
-        <div className="flex flex-wrap justify-center gap-2 mb-4">
-          {COLORS.map(color => (
+    <label className="btn soft">
+      <Camera />
+      {team.photo ? 'Trocar foto' : 'Foto da equipa'}
+      <input
+        className="file"
+        type="file"
+        accept="image/*"
+        onChange={async (e) => {
+          const file = e.target.files?.[0]
+          e.target.value = ''
+          if (!file) return
+          try {
+            const photo = await compress(file)
+            if (
+              confirm('Mostrar esta foto de ' + team.name + ' na sala e guardá-la no computador da TV?')
+            )
+              send({ type: 'photo', team: team.id, photo })
+          } catch {
+            alert('Não foi possível ler a foto. Tenta uma imagem JPEG ou PNG.')
+          }
+        }}
+      />
+    </label>
+  )
+}
+export function ShuffleButton({ s, send }: Props) {
+  return (
+    <button
+      className="soft"
+      onClick={() => {
+        if (s.members.length < 2) send({ type: 'view', view: 'setup' })
+        else if (
+          !s.teams.some((t) => t.members.length) ||
+          confirm('Voltar a distribuir todos os jogadores pelas equipas?')
+        ) {
+          send({ type: 'shuffle' })
+          send({ type: 'view', view: 'teams' })
+        }
+      }}
+    >
+      <Shuffle />
+      Sortear equipas
+    </button>
+  )
+}
+export default function TeamManager({ s, send }: Props) {
+  const [name, setName] = useState('')
+  const [selected, setSelected] = useState('')
+  const color = selected || colors[s.teams.length % colors.length]
+  return (
+    <>
+      <Heading title="Equipas">
+        <ShuffleButton s={s} send={send} />
+      </Heading>
+      <form
+        className="panel line wrap"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (name.trim()) {
+            send({ type: 'team', name, color })
+            setName('')
+            setSelected('')
+          }
+        }}
+      >
+        <div className="line colors">
+          {colors.map((c, i) => (
             <button
-              key={color}
               type="button"
-              onClick={() => setSelectedColor(color)}
-              className={`w-8 h-8 rounded-full transition-transform ${color} ${
-                selectedColor === color ? 'ring-4 ring-emerald-200 scale-125 shadow-md' : ''
-              }`}
+              key={c}
+              aria-label={'Cor ' + (i + 1)}
+              aria-pressed={color === c}
+              style={{ background: c }}
+              onClick={() => setSelected(c)}
             />
           ))}
         </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={teamName}
-            onChange={(e) => setTeamName(e.target.value)}
-            placeholder="Team name (e.g. The Elves)..."
-            className="flex-1 px-4 py-3 rounded-xl border-2 border-emerald-100 bg-white text-slate-900 placeholder-slate-400 focus:border-emerald-400 focus:outline-none transition-colors font-semibold"
-          />
-          <button
-            type="submit"
-            className="bg-emerald-600 text-white px-6 py-3 rounded-xl hover:bg-emerald-700 transition-colors font-bold shadow-md"
-          >
-            Create team
-          </button>
-        </div>
+        <input
+          placeholder="Nome da equipa"
+          aria-label="Nome da equipa"
+          maxLength={48}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button className="primary" disabled={!name.trim()}>
+          <Plus />
+          Criar equipa
+        </button>
       </form>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        {teams.map(team => (
-          <div key={team.id} className="bg-white rounded-2xl border-2 border-slate-100 shadow-sm overflow-hidden flex flex-col">
-            <div className={`${team.color} p-3 text-white flex justify-between items-center`}>
-              <h3 className="font-bold flex items-center gap-2">
-                <span className="text-xl">⭐</span> {team.name}
-              </h3>
-              <button onClick={() => removeTeam(team.id)} className="hover:text-red-200">{ICONS.Trash}</button>
-            </div>
-            <div className="p-4 flex flex-wrap gap-2 min-h-[60px]">
-              {members.map(member => (
+      <p>
+        {s.members.length
+          ? 'Toca num jogador para o colocar ou retirar da equipa.'
+          : 'Podes jogar só com nomes de equipas ou adicionar jogadores em Família.'}
+      </p>
+      <div className="grid two">
+        {s.teams.map((team) => (
+          <article key={team.id} className="panel stack">
+            <div className="row">
+              <div className="line">
+                <Badge team={team} />
+                <div>
+                  <h3>{team.name}</h3>
+                  {team.members.length} em jogo
+                </div>
+              </div>
+              {!s.round && !s.history.some((h) => h.teamId === team.id) && (
                 <button
-                  key={member.id}
-                  onClick={() => toggleMemberToTeam(team.id, member.id)}
-                  className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                    team.members.includes(member.id)
-                      ? `${team.color} text-white shadow-sm`
-                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
-                  }`}
+                  className="icon"
+                  aria-label="Eliminar equipa"
+                  onClick={() => {
+                    if (confirm('Eliminar ' + team.name + '?'))
+                      send({ type: 'remove', group: 'teams', id: team.id })
+                  }}
                 >
-                  {member.avatar} {member.name}
+                  <Trash2 />
                 </button>
-              ))}
+              )}
             </div>
-            <div className="bg-slate-50 px-4 py-2 text-xs text-slate-400">
-              {team.members.length} members
+            {!!s.members.length && (
+              <div className="line wrap">
+                {s.members.map((m) => (
+                  <button
+                    className="pill"
+                    aria-pressed={team.members.includes(m.id)}
+                    key={m.id}
+                    onClick={() => send({ type: 'assign', team: team.id, member: m.id })}
+                  >
+                    {m.avatar} {m.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="line">
+              <Photo team={team} send={send} />
+              {team.photo && (
+                <button className="text" onClick={() => send({ type: 'photo', team: team.id })}>
+                  <X />
+                  Retirar foto
+                </button>
+              )}
             </div>
-          </div>
+          </article>
         ))}
       </div>
-
-      {teams.length === 0 && (
-        <div className="text-center py-12 opacity-30 italic">
-          Create your first team above!
-        </div>
+      {s.round && (
+        <button
+          className="primary next"
+          disabled={s.teams.length < 2}
+          onClick={() => send({ type: 'view', view: 'play' })}
+        >
+          Voltar ao duelo
+        </button>
       )}
-    </div>
-  );
-};
-
-export default TeamManager;
+    </>
+  )
+}

@@ -1,0 +1,267 @@
+.remote-bar,
+.modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.remote-bar {
+  margin-bottom: 20px;
+}
+.remote-bar > button,
+.camera-btn {
+  border-radius: 16px;
+  padding: 13px 10px;
+}
+.remote-bar > button:first-child,
+.camera-btn {
+  color: #fff8e6;
+  background: #174b40;
+}
+.remote-bar > button:first-child:hover,
+.camera-btn:hover {
+  background: #236255;
+}
+.director .camera-choice {
+  flex: 1;
+  justify-content: start;
+  padding: 13px 12px;
+  border-radius: 15px;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.camera-choice span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.director .row {
+  gap: 6px;
+}
+.director input[type='checkbox'],
+.camera-page input[type='checkbox'] {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: #c84239;
+}
+.director details summary,
+.pair details summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.director details > div,
+.pair details p {
+  margin-top: 12px;
+}
+.pair details {
+  color: var(--ink);
+  font-size: 14px;
+}
+.pair .wrap {
+  gap: 5px;
+  justify-content: center;
+}
+.pair .pill {
+  font-size: 14px;
+  padding: 12px;
+}
+.director .modes .pill {
+  border-radius: 15px;
+  padding: 14px 5px;
+}
+.camera-page {
+  min-height: 100dvh;
+  background: #113f36;
+  color: #fff9eb;
+  display: grid;
+  place-items: center;
+}
+.camera-page > .stack {
+  width: min(90vw, 540px);
+  padding: 24px 0;
+}
+.camera-page .row {
+  margin-bottom: 12px;
+}
+.camera-page strong {
+  color: #ffdc91;
+  letter-spacing: 0.07em;
+}
+.camera-page p {
+  color: #d6e5d9;
+}
+.camera-page input {
+  color: var(--ink);
+}
+.camera-page h1 {
+  font-size: clamp(38px, 5vw, 62px);
+}
+.camera-page video {
+  object-fit: contain;
+  max-height: 50dvh;
+}
+.camera-page .pill[aria-pressed='true'] {
+  background: #ffdf97;
+  color: #16382d;
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  .camera-page > .stack:has(video:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1.7fr 1fr;
+    width: 94vw;
+    align-items: center;
+    font-size: 13px;
+    padding: 12px 0;
+    gap: 8px;
+  }
+  .camera-page video {
+    grid-row: 1/7;
+    max-height: 88dvh;
+  }
+  .camera-page .row {
+    margin: 0;
+  }
+}
+.live-tv {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4vh;
+  padding: 2vh 1.6vw;
+  background: #092f29;
+  color: #fffbed;
+}
+.live-title,
+.live-score {
+  font-size: clamp(20px, 2.1vw, 48px);
+  font-weight: 700;
+  line-height: 1.12;
+  padding: 0 1vw;
+}
+.live-title .clock {
+  font-size: 3.2vw;
+  color: #ffdc91;
+}
+.live-title > span:first-child {
+  font-family: var(--title);
+  font-size: 1.3em;
+}
+.live-title svg {
+  color: #fc7d6a;
+  width: 1em;
+  height: 1em;
+}
+.live-score b {
+  padding: 0.75vh 0;
+}
+.feeds {
+  display: grid;
+  flex: 1;
+  gap: 1.3vh;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+}
+.feeds.size-1 {
+  grid-template-columns: 1fr;
+}
+.feed {
+  position: relative;
+  background: #051b18;
+  border-radius: 1.3vw;
+  overflow: hidden;
+}
+.feed video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  display: block;
+}
+.feed strong,
+.waiting,
+.photo-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  inset: 0;
+  gap: 0.7em;
+}
+.feed strong {
+  inset: auto auto 1.3vw 1.3vw;
+  font-size: clamp(14px, 1.4vw, 36px);
+  background: #051b18df;
+  border: 1px solid #ffffff44;
+  padding: 0.4em 0.8em;
+  border-radius: 50px;
+}
+.feed i {
+  width: 0.65em;
+  height: 0.65em;
+  border-radius: 50%;
+  background: #ff675b;
+}
+.photo-count {
+  font: 700 14vw var(--title);
+  text-shadow: 0 1vh 3vh #0007;
+}
+.remote-status {
+  background: #123f37;
+  color: #fff9ed;
+  padding: 24px;
+  border-radius: 20px;
+  gap: 10px;
+}
+.remote-status small {
+  color: #ffd991;
+  letter-spacing: 0.12em;
+  font-size: 12px;
+  font-weight: 800;
+}
+.remote-status button {
+  margin-top: 8px;
+}
+.remote-bar .instant {
+  grid-column: span 2;
+  padding: 8px;
+  min-height: 40px;
+  color: #a9332d;
+  background: #f8e6e1;
+}
+.director .pill[aria-pressed='true'] {
+  background: #153f35;
+  color: white;
+}
+@media (max-width: 700px) {
+  footer {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  footer .camera-btn {
+    order: -1;
+    width: 100%;
+  }
+}
+.invite {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  flex: 1;
+  align-items: center;
+  padding: 2vw 4vw;
+  gap: 4vw;
+}
+.invite h1 {
+  font-size: 6vw;
+  color: #ffdc91;
+}
+.invite p,
+.invite b {
+  font-size: 2vw;
+  color: #fff9ed;
+}
+.invite svg {
+  width: min(36vw, 65vh);
+  height: auto;
+  border-radius: 22px;
+}

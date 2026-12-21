@@ -1,92 +1,56 @@
-
-import React from 'react';
-import { Team, GameHistory, Game } from '../types';
-
-interface Props {
-  teams: Team[];
-  history: GameHistory[];
-  games: Game[];
-}
-
-const Scoreboard: React.FC<Props> = ({ teams, history, games }) => {
-  const sortedTeams = [...teams].sort((a, b) => b.points - a.points);
-
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins}m ${secs}s`;
-  };
-
+import { Trophy } from 'lucide-react'
+import { clock } from '../game'
+import { Badge, Heading, type Props } from './Common'
+export default function Scoreboard({ s, send }: Props) {
+  const sorted = [...s.teams].sort((a, b) => b.points - a.points)
   return (
-    <div className="p-6">
-      <div className="mb-8 text-center">
-        <h2 className="text-2xl font-bold text-red-600 mb-2">Leaderboard</h2>
-        <p className="text-slate-500">Who's leading the Christmas race?</p>
-      </div>
-
-      <div className="space-y-4 mb-12">
-        {sortedTeams.map((team, index) => (
-          <div key={team.id} className="relative group overflow-hidden bg-white rounded-2xl border-2 border-slate-100 p-4 flex items-center justify-between transition-all hover:scale-[1.02] hover:shadow-lg">
-            <div className={`absolute left-0 top-0 bottom-0 w-2 ${team.color}`} />
-            <div className="flex items-center gap-4">
-              <span className={`text-2xl font-black italic w-8 text-center ${index === 0 ? 'text-yellow-500' : index === 1 ? 'text-slate-400' : index === 2 ? 'text-amber-600' : 'text-slate-300'}`}>
-                #{index + 1}
-              </span>
-              <div>
-                <h3 className="font-bold text-slate-800 text-lg flex items-center gap-2">
-                  {team.name} {index === 0 && '👑'}
-                </h3>
-                <p className="text-xs text-slate-400">{team.members.length} players</p>
-              </div>
+    <>
+      <Heading title="Classificação">
+        <button
+          className="primary"
+          disabled={!sorted.length}
+          onClick={() => send({ type: 'view', view: 'podium' })}
+        >
+          <Trophy />
+          Pódio final
+        </button>
+      </Heading>
+      {!sorted.length && (
+        <button className="soft" onClick={() => send({ type: 'view', view: 'teams' })}>
+          Criar equipas
+        </button>
+      )}
+      <div className="stack">
+        {sorted.map((t) => (
+          <div key={t.id} className="row panel position">
+            <div className="line">
+              <strong>{sorted.findIndex((x) => x.points === t.points) + 1}º</strong>
+              <Badge team={t} />
+              {t.name}
             </div>
-            <div className="flex items-baseline gap-1">
-              <span className="text-4xl font-black text-slate-900">{team.points}</span>
-              <span className="text-xs font-bold text-slate-400 uppercase">pts</span>
-            </div>
+            <b>{t.points} pts</b>
           </div>
         ))}
       </div>
-
-      <div>
-        <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-          <span className="text-xl">📜</span> Game history
-        </h3>
-        <div className="bg-slate-50 rounded-2xl overflow-hidden divide-y divide-slate-200">
-          {[...history].reverse().map((entry, idx) => {
-            const team = teams.find(t => t.id === entry.teamId);
-            const game = games.find(g => g.id === entry.gameId);
-            return (
-              <div key={idx} className="p-3 flex items-center justify-between text-sm">
-                <div className="flex items-center gap-3">
-                   <div className={`w-2 h-2 rounded-full ${team?.color}`} />
-                   <div className="flex flex-col">
-                     <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-700">{team?.name}</span>
-                        <span className="text-slate-400 text-[10px]">in {game?.name}</span>
-                     </div>
-                     {entry.numericScore !== undefined && (
-                       <span className="text-[10px] text-blue-500 font-bold uppercase">{entry.numericScore} {game?.scoreMetric?.split(' ').pop() || 'points'}</span>
-                     )}
-                   </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  {entry.timeSpent !== undefined && entry.timeSpent > 0 && (
-                    <span className="text-[10px] bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full font-bold">
-                      ⏱️ {formatTime(entry.timeSpent)}
-                    </span>
-                  )}
-                  <span className="text-emerald-600 font-black">+{entry.points}</span>
-                </div>
+      <Heading title="Histórico" />
+      {s.history.length === 0 ? (
+        <p>Os resultados aparecem aqui quando atribuíres pontos.</p>
+      ) : (
+        <div className="panel stack">
+          {[...s.history].reverse().map((h, i) => (
+            <div className="row" key={i}>
+              <div>
+                <b>{s.teams.find((t) => t.id === h.teamId)?.name}</b> ·{' '}
+                {s.games.find((g) => g.id === h.gameId)?.name}
               </div>
-            );
-          })}
-          {history.length === 0 && (
-            <div className="p-8 text-center text-slate-400 italic text-sm">Nothing here yet... Go play!</div>
-          )}
+              <span>
+                {h.timeSpent !== undefined ? clock(h.timeSpent * 1000) : h.numericScore} ·{' '}
+                <b>+{h.points} pts</b>
+              </span>
+            </div>
+          ))}
         </div>
-      </div>
-    </div>
-  );
-};
-
-export default Scoreboard;
+      )}
+    </>
+  )
+}
