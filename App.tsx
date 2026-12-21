@@ -24,7 +24,8 @@ import { type View } from './types'
 import MemberManager from './components/MemberManager'
 import TeamManager, { ShuffleButton } from './components/TeamManager'
 import GameManager, { GameGrid } from './components/GameManager'
-import PlayGame from './components/PlayGame'
+import Soundtrack, { SoundControls } from './components/Soundtrack'
+import PlayGame, { Countdown } from './components/PlayGame'
 import Scoreboard from './components/Scoreboard'
 import Podium from './components/Podium'
 import Winter from './components/Winter'
@@ -36,6 +37,7 @@ import Live from './components/Live'
 import { CameraButton, Remote, RemoteHome } from './components/Director'
 import './style.css'
 import './studio.css'
+import './show.css'
 
 const tabs = [
   ['home', 'Início', House],
@@ -223,17 +225,19 @@ export default function App() {
   if (link.role === 'tv' && new URLSearchParams(location.search).has('tv'))
     return (
       <>
+        {session.receiver && <Soundtrack session={session} tv />}
+        {s.view === 'play' && <Countdown at={s.round?.duel?.goAt} offset={offset} />}
         <Live session={session} />
-        {(!session.receiver || (!session.studio.shot && session.studio.layout === 'off')) && (
-          <Screen session={session} />
-        )}
-        {session.studio.preparing && (
+        {(s.view === 'podium' ||
+          !session.receiver ||
+          (!session.studio.shot && session.studio.layout === 'off')) && <Screen session={session} />}
+        {s.view !== 'podium' && session.studio.preparing && (
           <div role="status" className="preparing">
             A preparar o replay…
           </div>
         )}
-        {s.replay && <Replay key={s.replay.at} session={session} />}
-        <Cheer session={session} />
+        {s.view !== 'podium' && s.replay && <Replay key={s.replay.at} session={session} />}
+        {s.view !== 'podium' && <Cheer session={session} />}
       </>
     )
   const content = () => {
@@ -248,7 +252,7 @@ export default function App() {
       case 'scoreboard':
         return <Scoreboard {...props} />
       case 'podium':
-        return <Podium {...props} sound={!session.screen && !mobile} />
+        return <Podium {...props} offset={offset} remote={session.screen || mobile} />
       case 'play':
         if (s.round) return <PlayGame {...props} offset={offset} />
       case 'games':
@@ -259,6 +263,8 @@ export default function App() {
   }
   return (
     <div className={guest ? 'guest' : ''}>
+      {!mobile && !session.screen && <Soundtrack session={session} tv={false} />}
+      {s.view === 'play' && <Countdown at={s.round?.duel?.goAt} offset={offset} />}
       <header>
         <div className="bar">
           <button className="brand" onClick={() => !guest && go('home')}>
@@ -319,7 +325,10 @@ export default function App() {
         </div>
       </header>
       <main>
-        {link.role === 'control' && <Remote session={session} />}
+        {link.role === 'control' && s.view !== 'podium' && <Remote session={session} />}
+        {!guest && ['home', 'play', 'podium', 'scoreboard'].includes(s.view) && (
+          <SoundControls session={session} />
+        )}
         {warning && <p role="alert">{warning}</p>}
         {!guest &&
           s.round &&

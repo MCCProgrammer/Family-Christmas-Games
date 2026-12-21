@@ -3,9 +3,9 @@ import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Cast, Copy, Gamepad2, Snowflake, Wifi } from 'lucide-react'
 import type { Session } from '../useRoom'
-import { clock, rank } from '../game'
+import { clock, rank, plan } from '../game'
 import { Badge } from './Common'
-import { Timer } from './PlayGame'
+import { Timer, Player } from './PlayGame'
 import Podium from './Podium'
 import Winter from './Winter'
 
@@ -62,8 +62,12 @@ export function CastHelp({ session }: { session: Session }) {
         Abrir ecrã da TV
       </a>
       <p>
-        <b>2. Nesse separador, abre o menu ⋮ do Chrome.</b> Escolhe «Transmitir, guardar e partilhar» →
-        «Transmitir». Em «Fontes», seleciona «Transmitir separador».
+        <b>
+          2. Nesse separador, clica em «Ativar som» e confirma que ouves a música. Abre o menu ⋮ do
+          Chrome.
+        </b>{' '}
+        Escolhe «Transmitir, guardar e partilhar» → «Transmitir». Em «Fontes», seleciona «Transmitir
+        separador».
       </p>
       <p>
         <b>3. Seleciona a Xiaomi Box.</b> Mantém o separador aberto e usa a mesma rede Wi-Fi nos dois
@@ -91,6 +95,7 @@ export default function Screen({ session }: { session: Session }) {
   const duel = s.round?.duel
   const timed = game?.type === 'time-based'
   const sorted = [...s.teams].sort((a, b) => b.points - a.points)
+  const next = s.round ? plan(s) : undefined
   const results = s.round ? rank(s.round.best, timed) : []
   const title = {
     home: 'Jogos de Natal',
@@ -102,7 +107,7 @@ export default function Screen({ session }: { session: Session }) {
     podium: 'Pódio',
     media: 'Momentos',
   }[s.view]
-  if (s.view === 'podium') return <Podium s={s} send={send} display />
+  if (s.view === 'podium') return <Podium s={s} send={send} display offset={offset} />
   const content = () => {
     if (s.view === 'play' && duel)
       return (
@@ -115,6 +120,7 @@ export default function Screen({ session }: { session: Session }) {
                 <div className="stack" key={id}>
                   <Badge team={team} />
                   <h2>{team.name}</h2>
+                  <Player room={s} id={duel.players?.[id]} />
                   <strong>
                     {timed
                       ? id in duel.values
@@ -130,7 +136,7 @@ export default function Screen({ session }: { session: Session }) {
           </div>
         </>
       )
-    if (s.view === 'play' && results.length)
+    if (s.view === 'play' && results.length && !next?.pending && !s.round?.picked)
       return (
         <div className="stack tv-list">
           {results.map((r) => {
@@ -152,14 +158,15 @@ export default function Screen({ session }: { session: Session }) {
     if (s.view === 'play')
       return (
         <>
-          <p>{game?.description}</p>
+          <p>{results.length ? 'Próximo duelo' : game?.description}</p>
           <div className="actions">
             {s.teams
-              .filter((t) => s.teams.length === 2 || s.round?.picked?.includes(t.id))
+              .filter((t) => next?.pair.includes(t.id))
               .map((t) => (
                 <span className="line" key={t.id}>
                   <Badge team={t} />
                   {t.name}
+                  <Player room={s} id={next?.player(t)} />
                 </span>
               ))}
           </div>

@@ -5,8 +5,9 @@ import { Radio, VideoOff } from 'lucide-react'
 import type { Session } from '../useRoom'
 import { rolling, signal } from '../rtc'
 import { camName } from './Dashcam'
-import { Timer } from './PlayGame'
-import { clock } from '../game'
+import { Badge } from './Common'
+import { Timer, Player } from './PlayGame'
+import { clock, plan } from '../game'
 
 type Feed = {
   pc: RTCPeerConnection
@@ -101,7 +102,7 @@ export default function Live({ session }: { session: Session }) {
   }, [key])
   useEffect(() => {
     setIndex(0)
-    if (layout !== 'rotate') return
+    if (layout !== 'rotate' && layout !== 'split') return
     const timer = setInterval(() => setIndex((x) => x + 1), 10000)
     return () => clearInterval(timer)
   }, [layout, key])
@@ -124,17 +125,24 @@ export default function Live({ session }: { session: Session }) {
 
   if (!receiver) return null
   const active = ids.filter((id) => cameras.some((c) => c.id === id && c.ready))
+  const split = layout === 'split' && !shot
+  const featured = active[index % active.length] || ids[0]
   const chosen = shot
     ? [shot.camera]
-    : layout === 'grid'
-      ? ids
-      : layout === 'pair'
-        ? ids.slice(0, 2)
-        : layout === 'rotate'
-          ? [active[index % active.length] || ids[0]]
-          : [focus]
+    : split
+      ? active.length
+        ? active
+        : ids.slice(0, 1)
+      : layout === 'grid'
+        ? ids
+        : layout === 'pair'
+          ? ids.slice(0, 2)
+          : layout === 'rotate'
+            ? [featured]
+            : [focus]
   const duel = room.round?.duel
   const game = room.games.find((g) => g.id === room.round?.game)
+  const next = room.round ? plan(room) : undefined
   const timed = game?.type === 'time-based'
   const showInvite = layout === 'invite' && !shot
   const { link } = session
@@ -142,12 +150,16 @@ export default function Live({ session }: { session: Session }) {
   const address = ip && link.addresses?.includes(ip) ? ip : link.addresses?.[0]
   const visible = !!shot || showInvite || (layout !== 'off' && ids.length > 0)
   return (
-    <div hidden={!visible} className="live-tv">
+    <div hidden={!visible || room.view === 'podium'} className={'live-tv' + (split ? ' broadcast' : '')}>
       <div className="row live-title">
         <span className="line">
           <Radio /> {shot ? 'Foto de equipa' : game?.name || 'Natal em Família'}
         </span>
-        {duel && timed ? <Timer duel={duel} offset={offset} /> : <span>{active.length} em direto</span>}
+        {!split && duel && timed ? (
+          <Timer duel={duel} offset={offset} />
+        ) : (
+          <span>{active.length} em direto</span>
+        )}
       </div>
       {showInvite && (
         <div className="invite">
@@ -175,7 +187,11 @@ export default function Live({ session }: { session: Session }) {
         {cameras.map((c) => {
           const stream = feeds.current.get(c.id)?.stream
           return (
-            <div hidden={!chosen.includes(c.id)} className="feed" key={c.id}>
+            <div
+              hidden={!chosen.includes(c.id)}
+              className={'feed' + (split && featured === c.id ? ' on-air' : '')}
+              key={c.id}
+            >
               <video
                 muted
                 playsInline
@@ -202,6 +218,69 @@ export default function Live({ session }: { session: Session }) {
       </div>
       {shot ? (
         <div className="photo-count">{count || '📸'}</div>
+      ) : split ? (
+        <aside className="race-board">
+          <div>
+            <small>
+              {duel
+                ? timed
+                  ? duel.started === null
+                    ? Object.keys(duel.values).length === 2
+                      ? 'Fim do duelo'
+                      : 'Em pausa'
+                    : 'Cronómetro'
+                  : game?.scoreMetric || 'Pontos'
+                : next?.pending
+                  ? 'Próximo duelo'
+                  : 'Classificação'}
+            </small>
+            {duel && timed && <Timer duel={duel} offset={offset} />}
+          </div>
+          {duel
+            ? duel.teams.map((id) => {
+                const team = room.teams.find((t) => t.id === id)!
+                const finished = timed && id in duel.values
+                return (
+                  <div key={id} className={'lane' + (finished ? ' arrived' : '')}>
+                    <div className="line">
+                      <Badge team={team} />
+                      <b>{team.name}</b>
+                    </div>
+                    <Player room={room} id={duel.players?.[id]} />
+                    <strong>
+                      {timed
+                        ? finished
+                          ? '✓ ' + clock(duel.values[id])
+                          : duel.started === null
+                            ? 'Em pausa'
+                            : 'Em jogo'
+                        : duel.values[id]}
+                    </strong>
+                  </div>
+                )
+              })
+            : next?.pending
+              ? room.teams
+                  .filter((t) => next.pair.includes(t.id))
+                  .map((t) => (
+                    <div key={t.id} className="lane">
+                      <div className="line">
+                        <Badge team={t} />
+                        {t.name}
+                      </div>
+                      <Player room={room} id={next.player(t)} />
+                    </div>
+                  ))
+              : [...room.teams]
+                  .sort((a, b) => b.points - a.points)
+                  .slice(0, 4)
+                  .map((t) => (
+                    <div key={t.id} className="line">
+                      <Badge team={t} />
+                      {t.name} · {t.points} pts
+                    </div>
+                  ))}
+        </aside>
       ) : duel ? (
         <div className="row live-score">
           {duel.teams.map((id) => (

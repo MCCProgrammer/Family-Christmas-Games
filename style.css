@@ -317,8 +317,7 @@ nav svg {
 main {
   padding: 34px 0 20px;
 }
-.hero,
-.podium {
+.hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -600,13 +599,11 @@ footer svg {
   justify-content: center;
   padding: clamp(26px, 4vw, 60px);
 }
-.duel .badge,
-.podium .badge {
+.duel .badge {
   width: 150px;
   height: 112px;
 }
-.duel .badge svg,
-.podium .badge svg {
+.duel .badge svg {
   width: 50px;
   height: 50px;
 }
@@ -649,26 +646,6 @@ footer svg {
 }
 .position strong {
   color: #b07323;
-}
-.podium {
-  min-height: 70vh;
-  align-items: center;
-  text-align: center;
-  justify-content: center;
-  padding: 26px;
-  color: #ffda8b;
-}
-.podium > .line > svg {
-  width: clamp(28px, 6vh, 74px);
-  height: clamp(28px, 6vh, 74px);
-}
-.podium .runners .badge svg {
-  width: 1.3em;
-  height: 1.3em;
-}
-.podium .stack {
-  align-items: center;
-  color: white;
 }
 dialog {
   padding: 0;
@@ -1108,13 +1085,6 @@ video {
     padding: 8px;
     width: 100%;
   }
-  .podium .badge {
-    width: 94px;
-    height: 70px;
-  }
-  .podium h2 {
-    font-size: 21px;
-  }
   footer {
     margin-top: 25px;
   }
@@ -1213,10 +1183,6 @@ video {
 }
 a.btn {
   text-decoration: none;
-}
-.tv-final {
-  min-height: 100vh;
-  border-radius: 0;
 }
 .screen {
   background: #103f36;
@@ -1384,105 +1350,6 @@ a.btn {
   align-items: center;
   gap: 0.5em;
   overflow-wrap: anywhere;
-}
-.podium {
-  background: radial-gradient(ellipse at 50% 35%, #23624e, #103f36 70%);
-  gap: 2.5vh;
-}
-.tv-final {
-  padding: 3vh 4vw;
-}
-.podium h1 {
-  font-size: clamp(34px, 8vh, 92px);
-}
-.champions,
-.roster,
-.runners {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 1.6vh 2vw;
-}
-.champion {
-  flex: 1 1 270px;
-  min-width: 0;
-  gap: 1.5vh;
-}
-.winning-photo {
-  max-width: 100%;
-  max-height: 44vh;
-  border-radius: 16px;
-  border: 5px solid #fff9eb;
-  box-shadow: 0 12px 30px #051f1d55;
-}
-.champion h2 {
-  font-size: clamp(26px, 5.4vh, 74px);
-}
-.champion h2 span {
-  color: #ffda8b;
-  white-space: nowrap;
-}
-.roster {
-  font-size: clamp(15px, 2.4vh, 32px);
-  font-weight: 700;
-}
-.featured .player {
-  flex-direction: column;
-}
-.featured .portrait {
-  width: 5em;
-  height: 5em;
-}
-.runners:empty {
-  display: none;
-}
-.runners .line {
-  background: #ffffff16;
-  border-radius: 1em;
-  padding: 0.45em 0.85em;
-  font-size: clamp(16px, 2.7vh, 38px);
-  color: #fff9eb;
-}
-.podium .runners .badge {
-  width: 2em;
-  height: 2em;
-  border-radius: 0.5em;
-}
-.tv-final .many .champion {
-  flex-basis: 28%;
-}
-.tv-final .many .winning-photo {
-  max-height: 21vh;
-}
-.tv-final .many .roster {
-  font-size: clamp(12px, 1.9vh, 24px);
-  gap: 0.45em 0.75em;
-}
-.tv-final .many .featured .portrait {
-  width: 3.5em;
-  height: 3.5em;
-}
-.tv-final .many h2 {
-  font-size: 3.6vh;
-}
-@media (max-width: 620px) {
-  .champions {
-    gap: 30px;
-  }
-  .podium {
-    padding: 22px 14px;
-  }
-  .podium h1 {
-    font-size: 34px;
-  }
-  .podium h2 {
-    font-size: 26px;
-  }
-  .podium .roster {
-    gap: 10px 16px;
-  }
 }
 .grid.members {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));

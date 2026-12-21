@@ -243,7 +243,10 @@ sockets.on('connection', (ws, req) => {
     clearTimeout(timeout)
     awaitingPong.delete(ws)
     screens.delete(ws)
-    if (hub.receiver === ws) hub.setScreen([...screens].at(-1))
+    if (hub.receiver === ws) {
+      hub.setScreen([...screens].at(-1))
+      if (room?.replay?.finish) room = { ...room, replay: undefined }
+    }
     hub.remove(ws)
     if (peers.delete(ws)) broadcast()
   })
@@ -307,6 +310,7 @@ sockets.on('connection', (ws, req) => {
           hub.cancelFinish()
         if (
           ['view', 'award', 'discard', 'save', 'select'].includes(a.type) &&
+          !(hub.state.layout === 'split' && a.type === 'save') &&
           hub.state.layout !== 'off'
         ) {
           hub.state.layout = 'off'

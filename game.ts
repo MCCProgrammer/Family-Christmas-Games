@@ -1,4 +1,4 @@
-import type { Room, Action, Game, Duel } from './types'
+import type { Room, Action, Game, Duel, Team } from './types'
 
 export const avatars = ['🎅', '🤶', '🎄', '🎁', '⛄', '🦌', '🔔', '🍪', '🥛', '🕯️', '🐧', '❄️']
 export const colors = [
@@ -82,6 +82,50 @@ export function rank(best: Record<string, number>, timed: boolean) {
     }
   })
 }
+// Rotate opponents between games. Within a game, serve the longest queues first
+// so odd team counts and uneven rosters need as few repeat turns as possible.
+export function plan(s: Room) {
+  const round = s.round!
+  const counts = round.turns ?? {}
+  const played = round.played ?? {}
+  const player = (t: Team) =>
+    round.individual ? [...t.members].sort((a, b) => (played[a] || 0) - (played[b] || 0))[0] : undefined
+  const remaining = (t: Team) =>
+    round.individual && t.members.length
+      ? t.members.filter((id) => !played[id]).length
+      : Number(!(t.id in round.best))
+  const order = [...s.teams]
+  const index = new Set(s.history.map((h) => h.timestamp)).size
+  if (order.length > 2) {
+    // With odd numbers rotate the extra turn as well as the opponent.
+    if (order.length % 2) order.push(...order.splice(0, index % order.length))
+    const ring: (Team | undefined)[] = order.slice(1)
+    if (order.length % 2) ring.push(undefined)
+    const rotation = index % ring.length
+    const arranged = [order[0], ...ring.slice(rotation), ...ring.slice(0, rotation)]
+    order.length = 0
+    while (arranged.length) {
+      const a = arranged.shift(),
+        b = arranged.pop()
+      if (a) order.push(a)
+      if (b) order.push(b)
+    }
+  }
+  if (order.length > 2)
+    order.sort((a, b) => remaining(b) - remaining(a) || (counts[a.id] || 0) - (counts[b.id] || 0))
+  const pair = s.teams.length > 2 && round.picked ? round.picked : order.slice(0, 2).map((t) => t.id)
+  const pending = order.reduce((n, t) => n + remaining(t), 0)
+  return { pair, player, remaining, pending }
+}
+
+export function podiumSteps(teams: Team[]) {
+  const sorted = [...teams].sort((a, b) => b.points - a.points)
+  const place = (team: Team) => sorted.findIndex((t) => t.points === team.points) + 1
+  return [3, 2, 1]
+    .map((rank) => ({ rank, teams: sorted.filter((t) => place(t) === rank) }))
+    .filter((step) => step.teams.length)
+}
+export const revealTime = (index: number) => 2600 + index * 4200
 const uid = () => Math.random().toString(36).slice(2, 12)
 const validName = (name: string) => typeof name === 'string' && name.trim() && name.length <= 48
 const validPhoto = (value: unknown, limit: number) =>
@@ -103,7 +147,25 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         (a.view === 'podium' && !teams.length)
       )
         return s
-      return { ...s, view: a.view }
+      return {
+        ...s,
+        view: a.view,
+        podiumAt: a.view === 'podium' ? now : undefined,
+        replay: a.view === 'podium' ? undefined : s.replay,
+      }
+    case 'advancePodium': {
+      if (s.view !== 'podium' || s.podiumAt === undefined) break
+      const next = podiumSteps(teams).findIndex((_, i) => s.podiumAt! + revealTime(i) > now)
+      if (next >= 0) return { ...s, podiumAt: now - revealTime(next) }
+      break
+    }
+    case 'music':
+      if (['natal', 'corrida', 'off'].includes(a.music)) return { ...s, music: a.music }
+      break
+    case 'volume':
+      if (Number.isInteger(a.volume) && a.volume >= 0 && a.volume <= 100)
+        return { ...s, volume: a.volume }
+      break
     case 'member':
       if (validName(a.name) && avatars.includes(a.avatar) && validPhoto(a.photo, 40000))
         return {
@@ -204,9 +266,19 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       break
     case 'discard':
       return { ...s, view: 'games', round: undefined }
+    case 'individual':
+      if (round && !duel && !Object.keys(round.best).length)
+        return { ...s, round: { ...round, individual: a.on === true, picked: undefined } }
+      break
+    case 'countdown':
+      if (round && !duel) return { ...s, round: { ...round, countdown: a.on === true } }
+      break
+    case 'autoPair':
+      if (round && !duel) return { ...s, round: { ...round, picked: undefined } }
+      break
     case 'pick': {
       if (!round || duel || !hasTeam(a.id)) break
-      const picked = round.picked ?? []
+      const picked = plan(s).pair
       if (picked.includes(a.id))
         return { ...s, round: { ...round, picked: picked.filter((id) => id !== a.id) } }
       if (picked.length < 2) return { ...s, round: { ...round, picked: [...picked, a.id] } }
@@ -220,19 +292,35 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         a.teams.length === 2 &&
         new Set(a.teams).size === 2 &&
         a.teams.every(hasTeam)
-      )
+      ) {
+        const { player } = plan(s)
+        const goAt = round.countdown === false ? now : now + 3000
+        const players: Record<string, string> = {}
+        for (const id of a.teams) {
+          const who = player(teams.find((t) => t.id === id)!)
+          if (who) players[id] = who
+        }
         return withDuel({
           teams: a.teams,
-          started: timed ? now : null,
+          players,
+          goAt: round.countdown === false ? undefined : goAt,
+          started: timed ? goAt : null,
           elapsed: 0,
           values: timed ? {} : Object.fromEntries(a.teams.map((id) => [id, 0])),
         })
+      }
+      break
+    case 'restart':
+      if (duel && timed && duel.started === null && Object.keys(duel.values).length < 2) {
+        const goAt = round!.countdown === false ? undefined : now + 3000
+        return withDuel({ ...duel, goAt, started: goAt ?? now, elapsed: 0, values: {} })
+      }
       break
     case 'cancel':
       if (round) return { ...s, round: { ...round, duel: undefined } }
       break
     case 'pause':
-      if (duel && timed && Object.keys(duel.values).length < 2)
+      if (duel && timed && now >= (duel.goAt ?? 0) && Object.keys(duel.values).length < 2)
         return withDuel({
           ...duel,
           elapsed: elapsed(duel, now),
@@ -244,6 +332,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         duel &&
         timed &&
         duel.started !== null &&
+        now >= duel.started &&
         duel.teams.includes(a.id) &&
         !(a.id in duel.values)
       ) {
@@ -258,25 +347,33 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       break
     case 'step':
     case 'score':
-      if (duel && !timed && duel.teams.includes(a.id)) {
+      if (duel && !timed && now >= (duel.goAt ?? 0) && duel.teams.includes(a.id)) {
         const n = a.type === 'step' ? duel.values[a.id] + a.delta : a.value
         if (Number.isSafeInteger(n) && Math.abs(n) <= 99999)
           return withDuel({ ...duel, values: { ...duel.values, [a.id]: n } })
       }
       break
     case 'save': {
-      if (!round || !duel || Object.keys(duel.values).length !== 2) break
+      if (!round || !duel || now < (duel.goAt ?? 0) || Object.keys(duel.values).length !== 2) break
       const best = { ...round.best }
       for (const [id, n] of Object.entries(duel.values))
         best[id] = (timed ? Math.min : Math.max)(best[id] ?? n, n)
-      return { ...s, round: { ...round, best, picked: [], duel: undefined } }
+      const turns = { ...round.turns },
+        played = { ...round.played }
+      for (const id of duel.teams) {
+        turns[id] = (turns[id] || 0) + 1
+        const who = duel.players?.[id]
+        if (who) played[who] = (played[who] || 0) + 1
+      }
+      return { ...s, round: { ...round, best, turns, played, picked: undefined, duel: undefined } }
     }
     case 'award': {
       if (!round || duel || !Object.keys(round.best).length) break
       const results = rank(round.best, timed).map((r) => ({ ...r, gameId: round.game, timestamp: now }))
       return {
         ...s,
-        view: 'scoreboard',
+        view: a.podium === true ? 'podium' : 'scoreboard',
+        podiumAt: a.podium === true ? now : undefined,
         round: undefined,
         history: [...s.history, ...results],
         teams: teams.map((t) => ({

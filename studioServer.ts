@@ -49,6 +49,8 @@ export class StudioHub {
     this.cancelFinish()
     this.receiver = ws
     this.state.screen = !!ws
+    this.state.audioReady = false
+    this.state.soundTest = undefined
     for (const [phone, c] of this.sources) {
       c.ready = false
       tell(phone, ws ? { type: 'source', id: c.id } : { type: 'offline' })
@@ -75,7 +77,7 @@ export class StudioHub {
     this.cancelFinish()
     for (const batch of this.batches.values()) clearTimeout(batch.timeout)
     this.batches.clear()
-    this.state = { ...emptyStudio, screen: !!this.receiver }
+    this.state = { ...emptyStudio, screen: !!this.receiver, audioReady: this.state.audioReady }
     this.sync()
   }
   cancelFinish() {
@@ -213,8 +215,20 @@ export class StudioHub {
     }
     if (role !== 'control' && role !== 'tv') return role === 'camera'
     switch (a.type) {
+      case 'audioReady':
+        if (ws === this.receiver) {
+          this.state.audioReady = a.ready === true
+          this.sync()
+        }
+        break
+      case 'testSound':
+        if (this.receiver) {
+          this.state.soundTest = Date.now()
+          this.sync()
+        }
+        break
       case 'layout':
-        if (!['off', 'invite', 'grid', 'pair', 'rotate', 'single'].includes(a.layout)) break
+        if (!['off', 'invite', 'grid', 'pair', 'rotate', 'split', 'single'].includes(a.layout)) break
         if (a.layout !== 'off' && a.layout !== 'invite' && !this.sources.size) break
         if (a.focus && source(a.focus)) this.state.focus = a.focus
         this.state.layout = a.layout

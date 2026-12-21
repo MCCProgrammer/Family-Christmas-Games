@@ -30,12 +30,18 @@ export interface GameHistory {
 }
 export type View = 'home' | 'setup' | 'teams' | 'games' | 'play' | 'scoreboard' | 'podium' | 'media'
 export interface Duel {
+  goAt?: number
+  players?: Record<string, string>
   teams: string[]
   started: number | null
   elapsed: number
   values: Record<string, number>
 }
 export interface Round {
+  individual?: boolean
+  countdown?: boolean
+  turns?: Record<string, number>
+  played?: Record<string, number>
   game: string
   picked?: string[]
   best: Record<string, number>
@@ -51,7 +57,11 @@ export interface Clip {
   peak: number
   game: string
 }
+export type Music = 'natal' | 'corrida' | 'off'
 export interface Room {
+  podiumAt?: number
+  music?: Music
+  volume?: number
   members: Member[]
   teams: Team[]
   games: Game[]
@@ -74,13 +84,18 @@ export type Action =
   | { type: 'select' | 'pick' | 'cheer' | 'done' | 'deleteClip'; id: string }
   | { type: 'replay'; id: string; slow?: boolean }
   | { type: 'speed'; slow: boolean }
+  | { type: 'music'; music: Music }
+  | { type: 'volume'; volume: number }
+  | { type: 'individual' | 'countdown'; on: boolean }
+  | { type: 'advancePodium' | 'restart' | 'autoPair' }
+  | { type: 'award'; podium?: boolean }
   | { type: 'start'; teams: string[] }
   | { type: 'score'; id: string; value: number }
   | { type: 'step'; id: string; delta: number }
-  | { type: 'shuffle' | 'pause' | 'save' | 'award' | 'cancel' | 'discard' | 'reset' | 'closeReplay' }
+  | { type: 'shuffle' | 'pause' | 'save' | 'cancel' | 'discard' | 'reset' | 'closeReplay' }
 export type Send = (action: Action) => void
 
-export type Layout = 'invite' | 'off' | 'grid' | 'pair' | 'rotate' | 'single'
+export type Layout = 'invite' | 'off' | 'grid' | 'pair' | 'rotate' | 'split' | 'single'
 export type Camera = { id: number; name: string; ready: boolean; audio: boolean }
 export interface Studio {
   cameras: Camera[]
@@ -90,6 +105,8 @@ export interface Studio {
   autoFinish: boolean
   preparing?: boolean
   screen: boolean
+  audioReady?: boolean
+  soundTest?: number
   saving?: number
   notice?: string
   shot?: { camera: number; team: string; at: number }
@@ -106,6 +123,8 @@ export type Signal = { type: 'signal'; id: number; description: RTCSessionDescri
 export type StudioCommand =
   | { type: 'layout'; layout: Layout; focus?: number }
   | { type: 'auto' | 'autoFinish'; on: boolean }
+  | { type: 'audioReady'; ready: boolean }
+  | { type: 'testSound' }
   | { type: 'capture' }
   | { type: 'takePhoto'; camera: number; team: string }
   | { type: 'release'; id: number }

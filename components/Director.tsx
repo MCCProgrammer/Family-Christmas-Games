@@ -25,6 +25,7 @@ const modes = [
   ['grid', 'Mosaico', Grid2X2],
   ['pair', 'Duelo', Columns2],
   ['rotate', 'Rodar · 10 s', Repeat],
+  ['split', 'Rodar + marcador', Columns2],
 ] as const
 
 export function Director({ session }: { session: Session }) {
@@ -96,7 +97,8 @@ export function Director({ session }: { session: Session }) {
           ))}
           <small>
             Toca numa câmara para a ampliar. «Duelo» mostra as duas primeiras. «Jogo» volta ao marcador e
-            mantém as câmaras ligadas.
+            mantém as câmaras ligadas. «Rodar + marcador» alterna o ângulo principal a cada 10 segundos e
+            mostra os tempos à direita.
           </small>
           <button
             className="primary"
