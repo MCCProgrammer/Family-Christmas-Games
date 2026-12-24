@@ -1,7 +1,4 @@
 import { createServer, type RequestListener } from 'node:http'
-import { createServer as httpsServer } from 'node:https'
-import { cameraTls } from './cameraTls'
-import { StudioHub } from './studioServer'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { randomBytes } from 'node:crypto'
 import { join, extname } from 'node:path'
@@ -9,9 +6,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { WebSocketServer, WebSocket } from 'ws'
-import { change, fresh, upgrade } from './game'
-import type { Room } from './types'
-import { angle, highlight } from './highlights'
+import { change, gameOf, load } from './game'
+import { current } from './program'
+import type { Room, Speaker } from './types'
+import { highlight } from './highlights'
 
 const port = Number(process.env.PORT || 3000)
 const addresses = Object.values(networkInterfaces())
@@ -20,25 +18,19 @@ const addresses = Object.values(networkInterfaces())
   .map((i) => i!.address)
 const hosts = ['localhost', '127.0.0.1', ...addresses].map((h) => h + ':' + port)
 const key = () => randomBytes(18).toString('base64url')
-const tokens = { control: key(), guest: key(), camera: key() }
-const securePort = Number(process.env.CAMERA_PORT || port + 443)
-let cameraPort: number | undefined
-let localCert = false
-let publicRoot: Buffer | undefined
-const hub = new StudioHub(
-  () => {
-    for (const [ws, role] of peers)
-      if (role !== 'guest' && ws.readyState === WebSocket.OPEN)
-        ws.send(JSON.stringify({ studio: hub.state, receiver: hub.receiver === ws }))
-  },
-  () => room,
-  (at) => {
-    const clip = room?.clips.find((c) => c.camera && c.at === at)
-    if (!room || !clip || room.replay) return
-    room = { ...room, replay: { id: clip.id, at: Date.now(), slow: true, finish: at } }
-    broadcast()
-  },
-)
+const tokens = { control: key() }
+let speaker: Speaker = {}
+// The last TV tab opened is the one that plays the sound.
+let receiver: WebSocket | undefined
+function tellSpeaker() {
+  for (const ws of peers.keys())
+    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ speaker, receiver: receiver === ws }))
+}
+function setReceiver(ws?: WebSocket) {
+  receiver = ws
+  speaker = { audioReady: false }
+  tellSpeaker()
+}
 let room: Room | undefined
 const peers = new Map<WebSocket, string>()
 const screens = new Set<WebSocket>()
@@ -63,7 +55,7 @@ function broadcast() {
   const snapshot = JSON.stringify({ room, connected, screen: screens.size > 0, now: Date.now() })
   for (const ws of peers.keys()) {
     if (ws.bufferedAmount > 4 * 1024 * 1024) ws.terminate()
-    else if (ws.readyState === WebSocket.OPEN && peers.get(ws) !== 'camera') ws.send(snapshot)
+    else if (ws.readyState === WebSocket.OPEN) ws.send(snapshot)
   }
 }
 
@@ -73,83 +65,21 @@ const serve: RequestListener = async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer')
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+    "default-src 'self'; connect-src 'self' ws:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
   )
   const path = req.url?.split('?')[0] ?? ''
   const fail = (status: number, msg = '') => res.writeHead(status).end(msg)
   if (!hosts.includes(req.headers.host || '')) return void fail(403)
   try {
-    if (path === '/Natal.cer' && publicRoot && req.method === 'GET') {
-      if (
-        !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') ||
-        !hosts.slice(0, 2).includes(req.headers.host || '')
-      )
-        return void fail(403)
-      res.writeHead(200, {
-        'Content-Type': 'application/pkix-cert',
-        'Content-Disposition': 'attachment; filename="Natal.cer"',
-      })
-      res.end(publicRoot)
-      return
-    }
-    if (path === '/angle' && req.method === 'POST') {
-      const key = req.headers.authorization?.slice(7) || ''
-      const ticket = hub.tickets.get(key)
-      if (!ticket || !room || req.headers.origin !== 'http://' + req.headers.host) return void fail(403)
-      hub.tickets.delete(key)
-      let dir: string | undefined,
-        success = false
-      const version = generation
-      try {
-        const seconds = Number(req.headers['x-seconds'])
-        if (!(seconds > 0 && seconds < 60 && Number(req.headers['content-length']) < 20000000))
-          return void fail(400)
-        dir = await mkdtemp(join(tmpdir(), 'angle-'))
-        await pipeline(req, createWriteStream(join(dir, 'video')))
-        const { data, db, peak } = await angle(dir, seconds, ticket.audio)
-        if (version !== generation || !hub.isSaving(ticket.at)) return void fail(409)
-        const id = randomBytes(18).toString('base64url')
-        clips.set(id, data)
-        room = {
-          ...room,
-          clips: [
-            {
-              id,
-              db,
-              peak,
-              game: ticket.game,
-              at: ticket.at,
-              camera: ticket.id,
-              name: ticket.name,
-              audio: ticket.audio,
-            },
-            ...room.clips,
-          ].slice(0, 12),
-        }
-        success = true
-        broadcast()
-        res.end('OK')
-      } catch {
-        fail(422)
-      } finally {
-        hub.finish(ticket.at, success)
-        if (dir) await rm(dir, { recursive: true, force: true })
-      }
-      return
-    }
     if (path === '/video' && req.method === 'POST') {
       const token = req.headers.authorization?.slice(7)
-      if (
-        !room ||
-        ![tokens.guest, tokens.control].includes(token || '') ||
-        req.headers.origin !== 'http://' + req.headers.host
-      )
+      if (!room || token !== tokens.control || req.headers.origin !== 'http://' + req.headers.host)
         return void fail(403, 'Volta a ligar à sala.')
       if (processing >= 2)
         return void fail(429, 'Há dois vídeos em análise. Tenta novamente daqui a pouco.')
       if (!(Number(req.headers['content-length']) <= limit))
         return void fail(413, 'Escolhe um vídeo até 150 MB.')
-      const game = room.games.find((g) => g.id === room?.round?.game)?.name || 'Natal em Família'
+      const game = gameOf(current(room))?.name || 'Natal em Família'
       const version = generation
       processing++
       let dir: string | undefined
@@ -205,34 +135,13 @@ const serve: RequestListener = async (req, res) => {
 }
 
 const server = createServer(serve)
-const sockets = new WebSocketServer({ noServer: true, path: '/sala', maxPayload: 4 * 1024 * 1024 })
-function attach(listener: ReturnType<typeof createServer> | ReturnType<typeof httpsServer>) {
-  listener.on('upgrade', (req, socket, head) => {
-    sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws, req))
-  })
-}
-attach(server)
-try {
-  const tls = cameraTls(addresses, process.env.CERT_DIR)
-  const { key, cert, local } = tls
-  if ('root' in tls) publicRoot = tls.root as Buffer
-  localCert = local
-  const secure = httpsServer({ key, cert }, serve)
-  attach(secure)
-  secure.on('error', (err) => console.warn('HTTPS indisponível', err.message))
-  secure.listen(securePort, '0.0.0.0', () => {
-    hosts.push(...['localhost', '127.0.0.1', ...addresses].map((h) => h + ':' + securePort))
-    cameraPort = securePort
-    console.log('Dashcams HTTPS na porta ' + cameraPort)
-  })
-} catch (err) {
-  console.warn('Não foi possível preparar o HTTPS das câmaras.', (err as Error).message)
-}
+const sockets = new WebSocketServer({ noServer: true, path: '/simples', maxPayload: 4 * 1024 * 1024 })
+server.on('upgrade', (req, socket, head) => {
+  sockets.handleUpgrade(req, socket, head, (ws) => sockets.emit('connection', ws, req))
+})
 sockets.on('connection', (ws, req) => {
   const host = req.headers.host || ''
-  const secure = 'encrypted' in req.socket && req.socket.encrypted
-  if (!hosts.includes(host) || req.headers.origin !== (secure ? 'https://' : 'http://') + host)
-    return ws.close(4003)
+  if (!hosts.includes(host) || req.headers.origin !== 'http://' + host) return ws.close(4003)
   const local =
     ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress || '') &&
     hosts.slice(0, 2).includes(host)
@@ -243,11 +152,7 @@ sockets.on('connection', (ws, req) => {
     clearTimeout(timeout)
     awaitingPong.delete(ws)
     screens.delete(ws)
-    if (hub.receiver === ws) {
-      hub.setScreen([...screens].at(-1))
-      if (room?.replay?.finish) room = { ...room, replay: undefined }
-    }
-    hub.remove(ws)
+    if (receiver === ws) setReceiver([...screens].at(-1))
     if (peers.delete(ws)) broadcast()
   })
   ws.on('message', (raw) => {
@@ -256,27 +161,14 @@ sockets.on('connection', (ws, req) => {
       const role = peers.get(ws)
       if (!role) {
         if (a.type !== 'join') return ws.close(4003)
-        const mode = secure
-          ? a.token === tokens.camera
-            ? 'camera'
-            : null
-          : local && !a.token
-            ? 'tv'
-            : a.token === tokens.control
-              ? 'control'
-              : a.token === tokens.guest
-                ? 'guest'
-                : null
+        const mode = local && !a.token ? 'tv' : a.token === tokens.control ? 'control' : null
         if (!mode) return ws.close(4003)
         if (!room && mode === 'tv')
-          room = upgrade({
-            ...fresh(),
-            catalog: undefined,
+          room = load({
             ...a.saved,
             clips: [],
             view: 'home',
             replay: undefined,
-            cheer: undefined,
           })
         clearTimeout(timeout)
 
@@ -284,46 +176,28 @@ sockets.on('connection', (ws, req) => {
         ws.send(
           JSON.stringify({
             role: mode,
-            ...(mode === 'tv' ? { tokens, addresses, port, cameraPort, localCert } : {}),
+            ...(mode === 'tv' ? { tokens, addresses, port } : {}),
           }),
         )
-        if (mode === 'tv' && a.screen && a.canReceive) {
+        if (mode === 'tv' && a.screen) {
           screens.add(ws)
-          hub.setScreen(ws)
-        } else if (mode !== 'guest') ws.send(JSON.stringify({ studio: hub.state, receiver: false }))
+          setReceiver(ws)
+        } else ws.send(JSON.stringify({ speaker, receiver: false }))
         broadcast()
         return
       }
-      if (hub.handle(ws, role, a)) return
-      if (
-        !room ||
-        (role === 'guest' && !['photo', 'cheer'].includes(a.type)) ||
-        (role !== 'tv' && a.type === 'reset')
-      )
+      if (a.type === 'audioReady' || a.type === 'testSound') {
+        if (a.type === 'testSound') speaker = { ...speaker, soundTest: Date.now() }
+        else if (ws === receiver) speaker = { ...speaker, audioReady: a.ready === true }
+        tellSpeaker()
         return
-      if (a.type === 'photo' && a.photo !== undefined && typeof a.photo !== 'string') return
-      if (a.type === 'reset') {
-        generation++
-        hub.reset()
       }
+      if (!room || (role !== 'tv' && a.type === 'reset')) return
+      if (a.type === 'photo' && a.photo !== undefined && typeof a.photo !== 'string') return
+      if (a.type === 'reset') generation++
       const next = change(room, a)
       if (next !== room) {
         room = next
-        if (a.type === 'done' && next.round?.duel?.started === null) hub.duelEnded()
-        if (
-          ['start', 'cancel', 'discard', 'award', 'view', 'select', 'replay', 'closeReplay'].includes(
-            a.type,
-          )
-        )
-          hub.cancelFinish()
-        if (
-          ['view', 'award', 'discard', 'save', 'select', 'draw'].includes(a.type) &&
-          !(hub.state.layout === 'split' && ['save', 'draw'].includes(a.type)) &&
-          hub.state.layout !== 'off'
-        ) {
-          hub.state.layout = 'off'
-          hub.sync()
-        }
         broadcast()
       }
     } catch {

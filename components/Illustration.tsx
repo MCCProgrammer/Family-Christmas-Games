@@ -61,82 +61,25 @@ export default function Illustration({ art }: { art?: string }) {
         <circle key={x} cx={x} cy={y} r={2.6} fill="white" />
       ))}
       <ellipse cx="153" cy="151" rx="85" ry="10" fill="currentColor" opacity=".23" />
-      {art === 'cups' ? (
+      {art === 'swing' ? (
         <g>
-          {[0, 1, 2].map((i) =>
-            Array.from({ length: 3 - i }, (_, j) => (
-              <Cup key={i + '-' + j} x={102 + 48 * j + 24 * i} y={149 - i * 43} />
-            )),
-          )}
-        </g>
-      ) : art === 'snow' ? (
-        <g>
-          <path d="M117 88Q77 177 202 118Q245 100 188 85" fill="none" stroke="#365677" strokeWidth="5" />
-          <path d="M103 80L116 147Q154 159 190 147L203 80Z" fill="#3774a0" />
-          <path d="M115 82L127 149L142 151L133 85" fill="#538eb5" />
-          <ellipse cx="153" cy="80" rx="52" ry="12" fill="#224965" />
-          <Ball x={126} y={70} />
-          <Ball x={182} y={68} />
-          <Ball x={155} y={48} />
-          <Ball x={153} y={78} />
+          <path d="M62 30H150" stroke="#365677" strokeWidth="8" strokeLinecap="round" />
+          <path d="M106 32L172 66" stroke="#365677" strokeWidth="3" />
           <path
-            d="M103 80Q154 98 203 80"
+            d="M70 92Q84 128 134 122M70 92l-2 15M70 92l14 7"
             fill="none"
-            stroke="#609ac1"
-            strokeWidth="10"
-            strokeLinecap="round"
-          />
-          <path
-            d="M102 75Q142 88 199 76"
-            fill="none"
-            stroke="white"
-            strokeWidth="7"
-            strokeLinecap="round"
-          />
-          <path
-            d="M153 98v42m-18-32 36 22m-36 0 36-22"
-            stroke="white"
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-          <Ball x={207} y={136} />
-          <Ball x={92} y={132} />
-          <Ball x={117} y={141} />
-        </g>
-      ) : art === 'cookie' ? (
-        <g transform="translate(149 89) rotate(12)" strokeLinejoin="round" strokeLinecap="round">
-          {['#985023', '#d88944'].map((c, i) => (
-            <g key={c} transform={`translate(0 ${i ? 0 : 6})`} fill={c}>
-              <path d="M0-7L-46-17M0-7L46-17M0-5V18L-27 49M0 17L27 49" stroke={c} strokeWidth="34" />
-              <circle cy="-38" r="32" />
-            </g>
-          ))}
-          <g fill="#40281e">
-            <circle cx="-12" cy="-42" r="3.5" />
-            <circle cx="12" cy="-42" r="3.5" />
-          </g>
-          <path
-            d="M-10-30Q0-19 10-30M-36-30l4 8-7 7 4 11M36-30l-4 8 7 7-4 11M-33 32l10 1 1 9 10 5M33 32l-10 1-1 9-10 5"
-            stroke="ivory"
-            fill="none"
-            strokeWidth="4"
-          />
-          <circle r="6" fill="#c83b30" />
-          <circle cy="17" r="6" fill="#237659" />
-        </g>
-      ) : art === 'swing' ? (
-        <g fill="none" strokeLinecap="round">
-          <path d="M92 20H208" stroke="#365677" strokeWidth="8" />
-          <path d="M150 22L193 91" stroke="#365677" strokeWidth="3" />
-          <path
-            d="M82 104Q112 140 158 140M82 104l1 14M82 104l13 4"
             stroke="currentColor"
             strokeWidth="5"
+            strokeLinecap="round"
           />
-          <g transform="translate(193 91) rotate(-32) scale(1.35)">
+          <g transform="translate(182 72) rotate(-62)">
+            <rect x="-7" y="-28" width="14" height="10" rx="3" fill="#ffca59" />
+            <circle r="21" fill="#24735b" />
+            <path d="M-20-4Q0 8 20-4M-20 5Q0 17 20 5" fill="none" stroke="#ffdf84" strokeWidth="3" />
+          </g>
+          <g transform="translate(206 92) scale(1.4)">
             <Upright x={0} y={0} />
           </g>
-          <Ball x={91} y={68} />
         </g>
       ) : art === 'flip' ? (
         <g>
@@ -160,7 +103,7 @@ export default function Illustration({ art }: { art?: string }) {
             <circle cx="104" cy="132" r="13" />
           </g>
         </g>
-      ) : art === 'catch' ? (
+      ) : art === 'snow' ? (
         <g>
           <path
             d="M70 60Q96 62 118 140Q138 44 186 76"
@@ -187,15 +130,11 @@ export default function Illustration({ art }: { art?: string }) {
             <path d="M44 101H140" />
             <path d="M58 120H116Q132 122 127 135Q119 144 110 135" />
           </g>
-          <Cup x={164} y={149} />
-          <g transform="translate(196 142) rotate(24)">
-            <Cup x={0} y={0} />
-          </g>
-          <g transform="translate(226 112) rotate(68)">
-            <Cup x={0} y={0} />
-          </g>
+          <Bow x={170} y={128} />
+          <Bow x={206} y={88} fill="#24735b" />
+          <Bow x={236} y={126} fill="#d08a20" />
         </g>
-      ) : art === 'bows' ? (
+      ) : art === 'spatula' ? (
         <g>
           {[-1, 1].map((side) => (
             <g key={side} transform={`translate(${150 + side * 30} 92) scale(${side} 1) rotate(30)`}>
@@ -205,10 +144,10 @@ export default function Illustration({ art }: { art?: string }) {
               <path d="M-6-17V8M0-17V8M6-17V8" stroke="#7f99a7" strokeWidth="3" strokeLinecap="round" />
             </g>
           ))}
-          <Bow x={150} y={78} />
-          <Bow x={102} y={130} fill="#24735b" />
-          <Bow x={152} y={134} fill="#d08a20" />
-          <Bow x={202} y={130} fill="#357bae" />
+          <Ball x={150} y={84} />
+          <Ball x={100} y={134} />
+          <Ball x={150} y={138} />
+          <Ball x={200} y={134} />
         </g>
       ) : (
         <g transform="rotate(-8 150 100)">

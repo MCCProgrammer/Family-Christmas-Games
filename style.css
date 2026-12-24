@@ -433,6 +433,12 @@ main {
     0 4px 10px #293e2908,
     0 0 0 1px #232b1810;
 }
+.game[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px #43856a;
+}
+.game[aria-pressed='false'] {
+  opacity: 0.55;
+}
 .game:hover {
   transform: translateY(-4px);
   box-shadow: 0 8px 22px #334e321a;
@@ -447,10 +453,6 @@ main {
   height: auto;
   max-height: 195px;
 }
-.cups {
-  color: #d27856;
-  background: #f9dfd0;
-}
 .snow {
   color: #5f94b1;
   background: #d9ebf3;
@@ -458,10 +460,6 @@ main {
 .gift {
   color: #488974;
   background: #d6ecdf;
-}
-.cookie {
-  color: #cd853b;
-  background: #ffedc8;
 }
 .swing {
   color: #b0597a;
@@ -471,15 +469,11 @@ main {
   color: #7466a8;
   background: #e6e1f4;
 }
-.catch {
-  color: #5f94b1;
-  background: #d9ebf3;
-}
 .blow {
   color: #4b9690;
   background: #d5eeea;
 }
-.bows {
+.spatula {
   color: #cd853b;
   background: #ffedc8;
 }
@@ -717,21 +711,6 @@ video {
 .overlay video {
   max-height: 82vh;
 }
-.cheer {
-  position: fixed;
-  left: 50%;
-  bottom: 16%;
-  transform: translateX(-50%);
-  background: var(--red);
-  color: white;
-  border-radius: 22px;
-  font: 700 clamp(24px, 3.2vw, 58px) var(--title);
-  padding: 16px 30px;
-  text-align: center;
-  box-shadow: 0 8px 32px #0002;
-  pointer-events: none;
-  z-index: 30;
-}
 @media (min-width: 1650px) {
   :root {
     --width: min(1520px, 86vw);
@@ -849,9 +828,6 @@ video {
   }
   main {
     padding: 22px 0 106px;
-  }
-  .guest main {
-    padding-bottom: 30px;
   }
   .bar {
     min-height: 72px;
@@ -1169,9 +1145,6 @@ video {
   }
   .recording video {
     display: none;
-  }
-  .guest .recording {
-    bottom: 12px;
   }
 }
 @media (min-width: 1061px) and (max-height: 800px) {

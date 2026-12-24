@@ -1,3 +1,5 @@
+import { gameOf } from '../game'
+import { current } from '../program'
 import { useState, useEffect } from 'react'
 import { Music2, Volume2 } from 'lucide-react'
 import type { Session } from '../useRoom'
@@ -5,9 +7,9 @@ import { podiumSteps } from '../ceremony'
 import { ceremony, instruments, song } from '../score'
 
 export function SoundControls({ session }: { session: Session }) {
-  const { room: s, send, link, studio, direct, screen } = session
+  const { room: s, send, link, speaker, direct, screen } = session
   const volume = s.volume ?? 70
-  const blocked = screen && studio.audioReady === false
+  const blocked = screen && speaker.audioReady === false
   const noScreen = !screen && link.role === 'control'
   const test = () => {
     if (screen) direct({ type: 'testSound' })
@@ -58,7 +60,7 @@ export function SoundControls({ session }: { session: Session }) {
           </label>
           {noScreen ? (
             <small>Abre o ecrã da TV no computador para ouvir música.</small>
-          ) : screen && studio.audioReady === undefined ? (
+          ) : screen && speaker.audioReady === undefined ? (
             <small>
               Usa «Ativar som» no separador da TV. Reinicia o servidor para testar pelo comando.
             </small>
@@ -76,14 +78,14 @@ export function SoundControls({ session }: { session: Session }) {
 }
 
 export default function Soundtrack({ session, tv }: { session: Session; tv: boolean }) {
-  const { room: s, offset, studio, direct } = session
+  const { room: s, offset, speaker, direct } = session
   const [output, setOutput] = useState<GainNode>()
   const [ready, setReady] = useState(false)
   const [sample, setSample] = useState(0)
   const volume = s.volume ?? 70
   const track = s.music ?? 'natal'
-  const duel = s.round?.duel
-  const timed = s.games.find((g) => g.id === s.round?.game)?.type === 'time-based'
+  const { duel } = s
+  const timed = gameOf(current(s))?.type === 'time-based'
   const play = s.view === 'play' && !!duel && (!timed || duel.started !== null)
   const podium = s.view === 'podium' ? s.podiumAt : undefined
   const steps = podium !== undefined ? podiumSteps(s.teams) : []
@@ -136,7 +138,7 @@ export default function Soundtrack({ session, tv }: { session: Session; tv: bool
   useEffect(() => {
     if (output) output.gain.setTargetAtTime(volume / 100, output.context.currentTime, 0.015)
   }, [output, volume])
-  const requested = tv ? studio.soundTest : undefined
+  const requested = tv ? speaker.soundTest : undefined
   useEffect(() => {
     if (requested && Math.abs(Date.now() + offset - requested) < 2000) setSample(Date.now())
   }, [requested])

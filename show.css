@@ -112,94 +112,6 @@
   accent-color: #19634a;
   padding: 0;
 }
-.modes button:last-child {
-  grid-column: 1/-1;
-}
-.live-tv.broadcast {
-  display: grid;
-  grid-template-columns: minmax(0, 1.94fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: 2vh 1.5vw;
-}
-.broadcast .live-title {
-  grid-column: 1/-1;
-}
-.broadcast .feeds {
-  grid-template-rows: minmax(0, 1fr) minmax(0, 0.37fr);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.broadcast .size-3 {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.broadcast .size-2,
-.broadcast .size-1 {
-  grid-template-columns: 1fr;
-}
-.broadcast .size-1 {
-  grid-template-rows: 1fr;
-}
-.broadcast .on-air {
-  grid-column: 1/-1;
-  grid-row: 1;
-}
-.broadcast .feed:not(.on-air) strong {
-  font-size: 1.04vw;
-  bottom: 0.6vw;
-  left: 0.6vw;
-}
-.race-board {
-  border-radius: 1.5vw;
-  background: #ffffff0b;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 1.5vw;
-  gap: 2vh;
-  font-size: 2.1vw;
-  font-weight: 700;
-}
-.race-board > div:first-child {
-  text-align: center;
-}
-.race-board small {
-  display: block;
-  text-transform: uppercase;
-  letter-spacing: 0.15em;
-  font-size: 1.25vw;
-  margin-bottom: 1vh;
-}
-.race-board .clock {
-  font-size: 5.7vw;
-  color: #ffdc91;
-}
-.race-board .lane {
-  background: #ffffff12;
-  border: 1px solid #ffffff21;
-  border-radius: 1.2vw;
-  padding: 1.5vw;
-  display: grid;
-  gap: 1.5vh;
-}
-.race-board .lane.arrived {
-  background: #ffdf98;
-  color: #123e36;
-}
-.race-board .lane strong {
-  font-size: 2.65vw;
-  font-variant-numeric: tabular-nums;
-}
-.race-board .contender {
-  font-size: 1.45vw;
-  justify-content: start;
-}
-.race-board .badge {
-  width: 4vw;
-  height: 4vw;
-  border-radius: 1vw;
-}
-.race-board small {
-  color: #ace1cf;
-}
 .fireworks {
   position: fixed;
   inset: 0;
@@ -239,15 +151,6 @@
   .drawn > * {
     animation: none;
   }
-}
-.sound-unlock:has(~ .live-tv:not([hidden])) {
-  bottom: auto;
-  top: 1.75vh;
-  left: 64%;
-  transform: translateX(-50%);
-  padding: 0.5em 1em;
-  font-size: 1.2vw;
-  min-height: 0;
 }
 .match-plan .pill,
 .sound-options .pill {
@@ -1032,26 +935,6 @@
 .tv-list.crowded .face {
   font-size: 2.2vw;
 }
-.race-board.crowded {
-  gap: 0.8vh;
-  font-size: 1.4vw;
-}
-.race-board.crowded .lane {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.5vw 1vw;
-}
-.race-board.crowded .badge {
-  width: 2.4vw;
-  height: 2.4vw;
-}
-.race-board.crowded .lane strong {
-  font-size: 1.5vw;
-}
-.race-board .face {
-  font-size: 1.6vw;
-}
 @media (max-width: 700px) {
   .grid.people {
     grid-template-columns: 1fr 1fr;
@@ -1094,4 +977,37 @@ input.rename {
 .members .line:first-child {
   flex: 1 1 150px;
   min-width: 0;
+}
+.program {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 8px;
+}
+.program button {
+  width: 100%;
+  padding: 14px 18px;
+  text-align: left;
+}
+.program button:disabled {
+  opacity: 1;
+}
+.program span {
+  text-align: right;
+}
+.begin {
+  margin-top: 22px;
+}
+.screen .upcoming {
+  font-size: 1.7vw;
+  color: #ace1cf;
+}
+.screen .last-result {
+  color: #ffdf9a;
+  font-weight: 700;
+}
+@media (min-width: 701px) {
+  .grid.two.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

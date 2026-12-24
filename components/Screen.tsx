@@ -1,11 +1,11 @@
 import { Portrait } from './Photos'
 import { useState } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import { Cast, Copy, Gamepad2, Snowflake, Wifi } from 'lucide-react'
 import type { Session } from '../useRoom'
-import { clock, isSolo, rank, plan } from '../game'
+import { clock, gameOf, games } from '../game'
+import { contenders, current, isSolo, label } from '../program'
 import { Badge } from './Common'
-import { Timer, Players } from './PlayGame'
+import { Timer, Players, lastResult } from './PlayGame'
 import Podium from './Podium'
 import Winter from './Winter'
 
@@ -84,25 +84,20 @@ export function CastHelp({ session }: { session: Session }) {
 }
 
 export default function Screen({ session }: { session: Session }) {
-  const { link, connected, room: s, send, offset } = session
-  const ip = new URLSearchParams(location.search).get('tv')
-  const address = ip && link.addresses?.includes(ip) ? ip : link.addresses?.[0]
-  const guest =
-    address && link.tokens
-      ? 'http://' + address + ':' + link.port + '/#entrar=' + link.tokens.guest
-      : null
-  const game = s.games.find((g) => g.id === s.round?.game)
-  const duel = s.round?.duel
+  const { connected, room: s, send, offset } = session
+  const { duel, program } = s
+  const match = current(s)
+  const game = gameOf(match)
   const timed = game?.type === 'time-based'
   const sorted = [...s.teams].sort((a, b) => b.points - a.points)
-  const next = s.round ? plan(s) : undefined
-  const results = s.round ? rank(s.round.best, timed) : []
+  const sides = match ? contenders(s, match) : []
+  const last = lastResult(s)
   const title = {
     home: 'Jogos de Natal',
     setup: 'Quem joga?',
     teams: isSolo(s) ? 'Quem joga?' : 'Equipas',
-    play: game?.name || 'Duelo',
-    games: 'Jogos da noite',
+    play: game?.name || 'Programa completo!',
+    games: program ? 'Programa' : 'Jogos da noite',
     scoreboard: 'Classificação',
     podium: 'Pódio',
     media: 'Momentos',
@@ -113,14 +108,13 @@ export default function Screen({ session }: { session: Session }) {
       return (
         <>
           {timed ? <Timer duel={duel} offset={offset} /> : <h2>{game?.scoreMetric || 'Pontos'}</h2>}
-          <div className={'grid two live-pair' + (duel.teams.length > 2 ? ' crowded' : '')}>
-            {duel.teams.map((id) => {
-              const team = s.teams.find((t) => t.id === id)!
+          <div className={'grid two live-pair' + (sides.length > 2 ? ' crowded' : '')}>
+            {sides.map(({ id, team, players }) => {
               return (
                 <div className="stack" key={id}>
                   <Badge team={team} />
                   <h2>{team.name}</h2>
-                  <Players room={s} ids={duel.players?.[id]} />
+                  <Players room={s} ids={players} />
                   <strong>
                     {timed
                       ? id in duel.values
@@ -136,52 +130,46 @@ export default function Screen({ session }: { session: Session }) {
           </div>
         </>
       )
-    if (s.view === 'play' && results.length && !next?.announce)
-      return (
-        <div className={'stack tv-list' + (results.length > 5 ? ' crowded' : '')}>
-          {results.map((r) => {
-            const team = s.teams.find((t) => t.id === r.teamId)!
-            return (
-              <div className="row" key={team.id}>
-                <span className="line">
-                  <Badge team={team} />
-                  {r.place}º · {team.name}
-                </span>
-                <b>
-                  {timed ? clock(s.round!.best[team.id]) : s.round!.best[team.id]} · +{r.points} pts
-                </b>
-              </div>
-            )
-          })}
-        </div>
-      )
-    if (s.view === 'play')
+    if (s.view === 'play' && match)
       return (
         <>
-          <p>
-            {s.round?.drawnAt
-              ? 'Sorteio feito! Jogam:'
-              : results.length
-                ? 'Próximo duelo'
-                : game?.description}
-          </p>
-          <div className={'actions' + (s.round?.drawnAt ? ' drawn' : '')} key={s.round?.drawnAt}>
-            {s.teams
-              .filter((t) => next?.pair.includes(t.id))
-              .map((t) => (
-                <span className="line" key={t.id}>
-                  <Badge team={t} />
-                  {t.name}
-                  <Players room={s} ids={next?.players(t)} />
-                </span>
-              ))}
+          {last && (
+            <p className="last-result">
+              {last.sides.map((side) => side.name + ' +' + side.points).join(' · ')}
+            </p>
+          )}
+          <p>{game?.description}</p>
+          <div className="actions drawn" key={match.id}>
+            {sides.map(({ id, team, players }) => (
+              <span className="line" key={id}>
+                <Badge team={team} />
+                {team.name}
+                <Players room={s} ids={players} />
+              </span>
+            ))}
           </div>
+          <small className="upcoming">
+            Partida {program!.done.length + 1} de {program!.done.length + program!.queue.length}
+            {program!.queue[1] &&
+              ' · Depois: ' + gameOf(program!.queue[1])?.name + ', ' + label(s, program!.queue[1])}
+          </small>
         </>
+      )
+    if (s.view === 'games' && program?.queue.length)
+      return (
+        <div className="stack tv-list">
+          {program.queue.slice(0, 5).map((m) => (
+            <div className="row" key={m.id}>
+              <b>{gameOf(m)?.name}</b>
+              <span>{label(s, m)}</span>
+            </div>
+          ))}
+        </div>
       )
     if (s.view === 'games')
       return (
         <div className="actions">
-          {s.games.map((g) => (
+          {games.map((g) => (
             <span className="line" key={g.id}>
               <Gamepad2 />
               {g.name}
@@ -194,10 +182,10 @@ export default function Screen({ session }: { session: Session }) {
         <p>
           {s.clips.length
             ? 'A escolher o replay da noite…'
-            : 'Envia um vídeo pelo telemóvel para vermos o replay.'}
+            : 'Envia um vídeo pelo comando para vermos o replay.'}
         </p>
       )
-    if (s.view === 'scoreboard' && sorted.length)
+    if (['scoreboard', 'play'].includes(s.view) && sorted.length)
       return (
         <div className={'stack tv-list' + (sorted.length > 5 ? ' crowded' : '')}>
           {sorted.map((t) => (
@@ -259,13 +247,6 @@ export default function Screen({ session }: { session: Session }) {
           <h1>{title}</h1>
           {content()}
         </section>
-        {guest && lobby && (
-          <aside className="stack">
-            <QRCodeSVG value={guest} level="M" marginSize={4} />
-            <b>Entra no jogo</b>
-            <small>Lê o QR na mesma rede Wi-Fi</small>
-          </aside>
-        )}
       </div>
       {lobby && <Winter />}
     </div>

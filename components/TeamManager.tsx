@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Shuffle, Plus, X, Trash2 } from 'lucide-react'
-import { colors, isSolo } from '../game'
+import { Play, Shuffle, Plus, X, Trash2 } from 'lucide-react'
+import { colors } from '../game'
+import { isSolo, roster } from '../program'
 import { Heading, Badge, type Props } from './Common'
 import { Photo, Portrait } from './Photos'
 const leaveSolo = (s: Props['s']) =>
@@ -8,7 +9,7 @@ const leaveSolo = (s: Props['s']) =>
   confirm('Passar a jogar em equipas? Os pontos que cada pessoa ganhou sozinha são apagados.')
 export function ShuffleButton({ s, send }: Props) {
   const solo = isSolo(s)
-  if (solo && s.round) return null
+  if (s.duel) return null
   return (
     <button
       className="soft"
@@ -35,6 +36,7 @@ export default function TeamManager({ s, send }: Props) {
   const [selected, setSelected] = useState('')
   const solo = isSolo(s)
   const teams = s.teams.filter((t) => !t.solo)
+  const away = solo ? [] : s.members.filter((m) => !teams.some((t) => t.members.includes(m.id)))
   const color = selected || colors[teams.length % colors.length]
   return (
     <>
@@ -45,15 +47,12 @@ export default function TeamManager({ s, send }: Props) {
         <section className="panel stack">
           <h3>A jogar sem equipas</h3>
           <p>
-            Cada pessoa é a sua própria equipa.{' '}
-            {s.round
-              ? 'Termina o jogo atual para poderes formar equipas.'
-              : 'Cria ou sorteia equipas só se quiserem jogar em grupo.'}
+            Cada pessoa é a sua própria equipa. Cria ou sorteia equipas só se quiserem jogar em grupo.
           </p>
         </section>
       )}
       <form
-        inert={solo && !!s.round}
+        inert={!!s.duel}
         className="panel line wrap"
         onSubmit={(e) => {
           e.preventDefault()
@@ -93,9 +92,13 @@ export default function TeamManager({ s, send }: Props) {
           ? teams.length
             ? 'Toca num jogador para o colocar ou retirar da equipa.'
             : ''
-          : 'Podes jogar só com nomes de equipas ou adicionar jogadores em Família.'}
+          : 'Adiciona primeiro as pessoas em Família.'}
       </p>
-      <div className="grid two">
+      {s.duel && <p>Termina a partida para mudares as equipas.</p>}
+      {away.length > 0 && (
+        <p role="status">Sem equipa, ainda não jogam: {away.map((m) => m.name).join(', ')}.</p>
+      )}
+      <div className="grid two" inert={!!s.duel}>
         {teams.map((team) => (
           <article key={team.id} className="panel stack">
             <div className="row">
@@ -106,7 +109,7 @@ export default function TeamManager({ s, send }: Props) {
                   {team.members.length} em jogo
                 </div>
               </div>
-              {!s.round && !s.history.some((h) => h.teamId === team.id) && (
+              {!s.duel && !s.history.some((h) => h.teamId === team.id) && (
                 <button
                   className="icon"
                   aria-label="Eliminar equipa"
@@ -145,13 +148,13 @@ export default function TeamManager({ s, send }: Props) {
           </article>
         ))}
       </div>
-      {s.round && (
+      {!solo && roster(s).size > 0 && (
         <button
           className="primary next"
-          disabled={s.teams.length < 2}
-          onClick={() => send({ type: 'view', view: 'play' })}
+          onClick={() => send({ type: 'view', view: s.program ? 'play' : 'games' })}
         >
-          Voltar ao duelo
+          <Play />
+          {s.program ? 'Continuar a jogar' : 'Preparar jogos'}
         </button>
       )}
     </>

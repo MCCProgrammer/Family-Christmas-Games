@@ -1,4 +1,4 @@
-import { ArrowRight, Timer, Target, Users, X } from 'lucide-react'
+import { ArrowRight, Check, Plus, Timer, Target, Users, X } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { teamColor } from '../game'
 import type { Game, Team, Send, Room } from '../types'
@@ -57,12 +57,12 @@ export function Modal({
     </dialog>
   )
 }
-export function GameCard({ g, play }: { g: Game; play: () => void }) {
+export function GameCard({ g, on, play }: { g: Game; on?: boolean; play: () => void }) {
   const timed = g.type === 'time-based'
   return (
-    <button className="game" onClick={play}>
-      <div className={'art ' + (g.art || 'gift')}>
-        <Illustration art={g.art} />
+    <button className="game" aria-pressed={on} onClick={play}>
+      <div className={'art ' + g.id}>
+        <Illustration art={g.id} />
       </div>
       <div className="game-info">
         <div>
@@ -72,9 +72,7 @@ export function GameCard({ g, play }: { g: Game; play: () => void }) {
           </small>
           <h3>{g.name}</h3>
         </div>
-        <span className="go">
-          <ArrowRight />
-        </span>
+        <span className="go">{on === undefined ? <ArrowRight /> : on ? <Check /> : <Plus />}</span>
       </div>
     </button>
   )

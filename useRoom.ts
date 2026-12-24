@@ -1,42 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { change, fresh, upgrade } from './game'
-import {
-  emptyStudio,
-  type Studio,
-  type StudioEvent,
-  type StudioCommand,
-  type Room,
-  type Send,
-} from './types'
+import { change, fresh, load } from './game'
+import { type Speaker, type SpeakerCommand, type Room, type Send, type Team } from './types'
 
 const live = !!document.querySelector('meta[name="sala"]')
 const token = new URLSearchParams(location.hash.slice(1)).get('entrar') || ''
 type Link = {
-  role: 'tv' | 'guest' | 'control' | 'solo' | 'camera'
-  tokens?: { control: string; guest: string; camera: string }
+  role: 'tv' | 'control' | 'solo'
+  tokens?: { control: string }
   addresses?: string[]
   port?: number
-  cameraPort?: number
-  localCert?: boolean
 }
+const key = 'christmas-simples'
+// The full version of the app keeps its data under other names. Borrow its people and teams
+// the first time, with no points, and never write there.
 function restore(): Room {
-  const room = fresh()
   try {
-    for (const key of ['members', 'teams', 'games', 'history'] as const) {
-      const saved = localStorage.getItem('christmas-' + key)
-      if (saved && Array.isArray(JSON.parse(saved))) room[key] = JSON.parse(saved)
+    const saved = localStorage.getItem(key)
+    if (saved) return load(JSON.parse(saved))
+    const list = (name: string) => {
+      const value = JSON.parse(localStorage.getItem('christmas-' + name) || '[]')
+      return Array.isArray(value) ? value : []
     }
-    room.plays = JSON.parse(localStorage.getItem('christmas-plays') || 'null') ?? undefined
-    room.catalog = Number(localStorage.getItem('christmas-catalog')) || undefined
-    const saved = localStorage.getItem('christmas-round')
-    if (saved) {
-      const round = JSON.parse(saved)
-      if (round && room.games.some((g) => g.id === round.game)) room.round = round
-    }
+    const teams = (list('teams') as Team[]).filter((t) => !t.solo).map((t) => ({ ...t, points: 0 }))
+    return load({ members: list('members'), teams })
   } catch {
     /* Storage may be disabled in private browsing. */
   }
-  return upgrade(room)
+  return fresh()
 }
 
 export function useRoom() {
@@ -47,15 +37,8 @@ export function useRoom() {
   const [screen, setScreen] = useState(false)
   const [offset, setOffset] = useState(0)
   const [warning, setWarning] = useState('')
-  const [studio, setStudio] = useState<Studio>(emptyStudio)
+  const [speaker, setSpeaker] = useState<Speaker>({})
   const [receiver, setReceiver] = useState(false)
-  const events = useRef(new Set<(e: StudioEvent) => void>())
-  const subscribe = useCallback((cb: (e: StudioEvent) => void) => {
-    events.current.add(cb)
-    return () => {
-      events.current.delete(cb)
-    }
-  }, [])
   const socket = useRef<WebSocket | null>(null)
   useEffect(() => {
     if (!live) return
@@ -63,7 +46,7 @@ export function useRoom() {
       retry: number
     function connect() {
       const ws = new WebSocket(
-        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/sala',
+        (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/simples',
       )
       socket.current = ws
       ws.onopen = () =>
@@ -72,24 +55,16 @@ export function useRoom() {
             type: 'join',
             token,
             screen: new URLSearchParams(location.search).has('tv'),
-            canReceive: true,
             saved: token ? undefined : restore(),
           }),
         )
       ws.onmessage = (e) => {
         if (disposed) return
         const packet = JSON.parse(e.data)
-        if (packet.role) {
-          if (packet.role === 'camera') setStatus('')
-          return setLink(packet)
-        }
-        if (packet.studio) {
-          setStudio(packet.studio)
+        if (packet.role) return setLink(packet)
+        if (packet.speaker) {
+          setSpeaker(packet.speaker)
           setReceiver(packet.receiver)
-          return
-        }
-        if (packet.event) {
-          for (const cb of events.current) cb(packet.event)
           return
         }
         if (!packet.room) return setStatus('À espera do computador da TV…')
@@ -118,14 +93,17 @@ export function useRoom() {
   useEffect(() => {
     if (status || !['tv', 'solo'].includes(link.role)) return
     try {
-      for (const name of ['members', 'games', 'history', 'teams', 'round', 'plays', 'catalog'] as const)
-        localStorage.setItem('christmas-' + name, JSON.stringify(room[name] ?? null))
+      const { members, teams, history, program, duel, countdown, plays } = room
+      localStorage.setItem(
+        key,
+        JSON.stringify({ members, teams, history, program, duel, countdown, plays }),
+      )
       setWarning('')
     } catch {
       setWarning('Sem espaço no navegador. Remove algumas fotos para guardar as alterações.')
     }
   }, [room, status, link.role])
-  const direct = useCallback((action: StudioCommand) => {
+  const direct = useCallback((action: SpeakerCommand) => {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(action))
   }, [])
   const send: Send = (action) => {
@@ -134,10 +112,9 @@ export function useRoom() {
   }
   return {
     room,
-    studio,
+    speaker,
     receiver,
     direct,
-    subscribe,
     send,
     link,
     connected,

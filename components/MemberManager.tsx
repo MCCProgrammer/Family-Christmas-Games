@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { ArrowRight, Pencil, Play, Plus, X } from 'lucide-react'
 import { PhotoPicker, Portrait } from './Photos'
-import { avatars, isSolo } from '../game'
+import { avatars } from '../game'
+import { isSolo, roster } from '../program'
 import { Heading, type Props } from './Common'
 import type { Member } from '../types'
 
@@ -111,17 +112,20 @@ export default function MemberManager({ s, send }: Props) {
           </button>
         </div>
       </form>
-      {solo && s.members.length > 1 && (
+      {roster(s).size > 0 && (
         <section className="panel row wrap">
           <span>
-            <b>Prontos a jogar sem equipas.</b> Cada pessoa joga por si e ganha os seus próprios pontos.
+            <b>Prontos a jogar.</b>{' '}
+            {solo
+              ? 'Cada pessoa joga por si e ganha os seus próprios pontos.'
+              : 'Cada pessoa joga pela sua equipa.'}
           </span>
           <button
             className="primary"
-            onClick={() => send({ type: 'view', view: s.round ? 'play' : 'games' })}
+            onClick={() => send({ type: 'view', view: s.program ? 'play' : 'games' })}
           >
             <Play />
-            {s.round ? 'Voltar ao jogo' : 'Escolher jogo'}
+            {s.program ? 'Continuar a jogar' : 'Preparar jogos'}
           </button>
         </section>
       )}
@@ -151,7 +155,7 @@ export default function MemberManager({ s, send }: Props) {
                   Usar ícone
                 </button>
               )}
-              {!(solo && s.round) && (
+              {!s.duel && (
                 <button
                   className="icon"
                   aria-label={'Remover ' + m.name}
