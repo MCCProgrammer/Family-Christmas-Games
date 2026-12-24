@@ -11,6 +11,8 @@ export interface Team {
   points: number
   color: string
   photo?: string
+  // Set when a person plays alone. The team then mirrors that member.
+  solo?: Pick<Member, 'avatar' | 'photo'>
 }
 export interface Game {
   id: string
@@ -31,19 +33,24 @@ export interface GameHistory {
 export type View = 'home' | 'setup' | 'teams' | 'games' | 'play' | 'scoreboard' | 'podium' | 'media'
 export interface Duel {
   goAt?: number
-  players?: Record<string, string>
+  players?: Record<string, string[]>
   teams: string[]
   started: number | null
   elapsed: number
   values: Record<string, number>
 }
 export interface Round {
-  individual?: boolean
+  // Players per team in each duel. Unset means the whole team plays.
+  size?: 1 | 2
   countdown?: boolean
   turns?: Record<string, number>
   played?: Record<string, number>
   game: string
+  // People drawn at once when everyone plays alone. Zero means everybody.
+  seats?: number
   picked?: string[]
+  lineup?: Record<string, string[]>
+  drawnAt?: number
   best: Record<string, number>
   duel?: Duel
 }
@@ -59,6 +66,9 @@ export interface Clip {
 }
 export type Music = 'natal' | 'corrida' | 'off'
 export interface Room {
+  // Duels played tonight, by member and by team.
+  plays?: Record<string, number>
+  catalog?: number
   podiumAt?: number
   music?: Music
   volume?: number
@@ -76,6 +86,7 @@ export type Action =
   | { type: 'view'; view: View }
   | { type: 'member'; name: string; avatar: string; photo?: string }
   | { type: 'memberPhoto'; id: string; photo?: string }
+  | { type: 'rename'; id: string; name: string }
   | { type: 'team'; name: string; color: string }
   | { type: 'game'; game: Omit<Game, 'id'> }
   | { type: 'remove'; group: 'members' | 'games' | 'teams'; id: string }
@@ -86,8 +97,10 @@ export type Action =
   | { type: 'speed'; slow: boolean }
   | { type: 'music'; music: Music }
   | { type: 'volume'; volume: number }
-  | { type: 'individual' | 'countdown'; on: boolean }
-  | { type: 'advancePodium' | 'restart' | 'autoPair' }
+  | { type: 'countdown'; on: boolean }
+  | { type: 'size'; size?: 1 | 2 }
+  | { type: 'seats'; seats: number }
+  | { type: 'advancePodium' | 'restart' | 'autoPair' | 'draw' }
   | { type: 'award'; podium?: boolean }
   | { type: 'start'; teams: string[] }
   | { type: 'score'; id: string; value: number }

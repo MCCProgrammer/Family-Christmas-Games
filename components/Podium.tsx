@@ -1,95 +1,10 @@
-import { Portrait } from './Photos'
 import { useEffect, useState } from 'react'
 import { Trophy, Crown, Snowflake, Star, RotateCcw, Tv } from 'lucide-react'
-import confetti from 'canvas-confetti'
-import { type Props } from './Common'
-import { podiumSteps, revealTime } from '../game'
-
-// Gold and red rockets rise from the baseline. Sparks slow down and fall under gravity.
-function Fireworks() {
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const canvas = document.createElement('canvas')
-    canvas.className = 'fireworks'
-    document.body.appendChild(canvas)
-    const ctx = canvas.getContext('2d')!
-    const w = (canvas.width = innerWidth),
-      h = (canvas.height = innerHeight)
-    const start = performance.now()
-    const rockets = Array.from({ length: 10 }, (_, i) => ({
-      x: w * (i % 2 ? 0.76 + Math.random() * 0.11 : 0.13 + Math.random() * 0.11),
-      y: h * (0.19 + Math.random() * 0.36),
-      delay: Math.floor(i / 2) * 1050 + (i % 2) * 170,
-      color: ['#ffda80', '#ff8383', '#91ffda', '#fffce5'][i % 4],
-      sparks: Array.from({ length: 65 }, () => ({
-        angle: Math.random() * Math.PI * 2,
-        speed: (0.09 + Math.random() * 0.25) * h,
-      })),
-    }))
-    let frame = 0
-    function draw(now: number) {
-      ctx.clearRect(0, 0, w, h)
-      for (const r of rockets) {
-        const t = (now - start - r.delay) / 1000
-        if (t < 0 || t > 2) continue
-        ctx.strokeStyle = r.color
-        ctx.lineCap = 'round'
-        ctx.shadowBlur = 5
-        ctx.shadowColor = r.color
-        ctx.lineWidth = Math.max(2, w / 630)
-        ctx.beginPath()
-        if (t < 0.5) {
-          ctx.globalAlpha = 1
-          const y = r.y + (h - r.y) * (1 - t * 2) ** 2
-          ctx.moveTo(r.x, y)
-          ctx.lineTo(r.x, y + h * 0.06)
-        } else {
-          const age = t - 0.5
-          ctx.globalAlpha = Math.max(0, 1 - age / 1.5)
-          for (const spark of r.sparks) {
-            for (const dt of [0, 0.125]) {
-              const a = Math.max(0, age - dt)
-              const distance = spark.speed * (1 - Math.exp(-1.6 * a)) * 0.625
-              const x = r.x + Math.cos(spark.angle) * distance
-              const y = r.y + Math.sin(spark.angle) * distance + h * 0.065 * a * a
-              if (dt) ctx.lineTo(x, y)
-              else ctx.moveTo(x, y)
-            }
-          }
-        }
-        ctx.stroke()
-      }
-      if (now - start < 6500) frame = requestAnimationFrame(draw)
-    }
-    frame = requestAnimationFrame(draw)
-    const paper = document.createElement('canvas')
-    paper.className = 'fireworks confetti'
-    document.body.appendChild(paper)
-    // Render on the page so confetti works under the room's local-only CSP.
-    const launch = confetti.create(paper, { resize: true, useWorker: false })
-    const burst = setTimeout(() => {
-      for (const x of [0.1, 0.9])
-        launch({
-          particleCount: 95,
-          angle: x < 0.5 ? 64 : 116,
-          spread: 78,
-          startVelocity: 49,
-          ticks: 260,
-          gravity: 0.82,
-          origin: { x, y: 0.85 },
-          zIndex: 100,
-        })
-    }, 280)
-    return () => {
-      clearTimeout(burst)
-      cancelAnimationFrame(frame)
-      canvas.remove()
-      launch.reset()
-      paper.remove()
-    }
-  }, [])
-  return null
-}
+import type { Room, Team } from '../types'
+import { beats, blackout, closeUp, podiumSteps, showdown } from '../ceremony'
+import { Badge, type Props } from './Common'
+import { Portrait } from './Photos'
+import Fireworks from './Fireworks'
 
 function Stage() {
   return (
@@ -139,6 +54,98 @@ function Stage() {
   )
 }
 
+function Picture({ team, s, alt = '' }: { team: Team; s: Room; alt?: string }) {
+  const people = s.members.filter((m) => team.members.includes(m.id))
+  const photo = team.photo ?? team.solo?.photo
+  if (photo) return <img className="winning-photo" src={photo} alt={alt} />
+  if (!people.length) return <Trophy className="cup" strokeWidth={1.4} />
+  return (
+    <div className={'faces' + (people.length === 1 ? ' one' : '')}>
+      {people.slice(0, 8).map((m) => (
+        <Portrait key={m.id} member={m} />
+      ))}
+    </div>
+  )
+}
+const points = (t: Team) => t.points + (t.points === 1 ? ' ponto' : ' pontos')
+
+// Flips through everyone who could still take this step.
+function Roulette({ teams }: { teams: Team[] }) {
+  const [index, setIndex] = useState(0)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const id = setInterval(() => setIndex((i) => i + 1), 340)
+    return () => clearInterval(id)
+  }, [])
+  return (
+    <div className="mystery rolling" aria-hidden="true">
+      <Badge team={teams[index % teams.length]} />
+    </div>
+  )
+}
+
+function Showdown({ s, teams, elapsed }: { s: Room; teams: Team[]; elapsed: () => number }) {
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const id = setInterval(() => tick((n) => n + 1), 60)
+    return () => clearInterval(id)
+  }, [])
+  const now = elapsed()
+  const beat = beats.filter((at) => at <= now).length - 1
+  const climax = now > showdown - 2600
+  const dark = now > showdown - blackout
+  return (
+    <div
+      className={
+        'showdown' +
+        (climax ? ' climax' : '') +
+        (dark ? ' dark' : '') +
+        (teams.length > 3 ? ' crowded' : '')
+      }
+    >
+      {teams.map((t, i) => (
+        <article key={t.id} className={!climax && beat % teams.length === i ? 'lit' : ''}>
+          <Picture team={t} s={s} />
+          <h2>{t.name}</h2>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+function CloseUp({ s, teams }: { s: Room; teams: Team[] }) {
+  return (
+    <div className={'close-up' + (teams.length > 1 ? ' shared' : '')}>
+      <i className="rays" />
+      {teams.map((t) => (
+        <article key={t.id}>
+          <div className="award-photo">
+            <Crown className="crown" fill="#ffd46c" />
+            <Picture team={t} s={s} />
+          </div>
+          <h2 aria-label={t.name}>
+            {t.name.split(' ').map((word, i, words) => (
+              <span key={i} className="word" aria-hidden="true">
+                {[...word].map((letter, j) => (
+                  <span
+                    key={j}
+                    style={{
+                      animationDelay: 0.5 + (words.slice(0, i).join('').length + j) * 0.07 + 's',
+                    }}
+                  >
+                    {letter}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </h2>
+          <b>{points(t)}</b>
+        </article>
+      ))}
+    </div>
+  )
+}
+
 export default function Podium({
   s,
   send,
@@ -149,21 +156,40 @@ export default function Podium({
   const steps = podiumSteps(s.teams)
   const start = s.podiumAt ?? 0
   const [, refresh] = useState(0)
-  const shown = steps.filter((_, i) => Date.now() + offset >= start + revealTime(i))
+  const elapsed = () => Date.now() + offset - start
+  const win = steps.at(-1)?.at ?? 0
+  const shown = steps.filter((step) => elapsed() >= step.at)
+  const next = steps.find((step) => !shown.includes(step))
   const place = shown.at(-1)?.rank
-  const title = place === 1 ? 'Parabéns!' : place ? place + '.º lugar' : 'Quem venceu?'
+  const won = place === 1
+  const final = !won && elapsed() >= win - showdown
+  const climax = final && elapsed() >= win - 2600
+  const closing = won && elapsed() < win + closeUp
+  // Keep the order people know. Sorting the finalists by points would reveal the winner.
+  const finalists = s.teams.filter((t) => steps.some((step) => step.rank < 3 && step.teams.includes(t)))
+  const hidden = s.teams.filter((t) => !shown.some((step) => step.teams.includes(t)))
+  const rest = steps.find((step) => step.rank === 4)
+  const title = won
+    ? 'Parabéns!'
+    : climax
+      ? 'E quem vence é…'
+      : final
+        ? 'A grande final'
+        : place === 4
+          ? 'Quase no pódio!'
+          : place
+            ? place + '.º lugar'
+            : 'Quem venceu?'
   useEffect(() => {
-    const timers = steps.map((_, i) =>
-      setTimeout(
-        () => refresh((v) => v + 1),
-        Math.max(0, start + revealTime(i) - offset - Date.now()) + 15,
-      ),
-    )
+    const cues = [...steps.map((step) => step.at), win - showdown, win - 2600, win + closeUp]
+    const timers = cues
+      .filter((at) => at > elapsed())
+      .map((at) => setTimeout(() => refresh((v) => v + 1), at - elapsed() + 15))
     return () => timers.forEach(clearTimeout)
-  }, [start, offset, steps.length])
+  }, [start, offset, win])
   const controls = (
     <div className="actions ceremony-controls">
-      {place !== 1 ? (
+      {!won ? (
         <button className="primary" onClick={() => send({ type: 'advancePodium' })}>
           Revelar próximo
         </button>
@@ -187,7 +213,7 @@ export default function Podium({
         <h2>{title}</h2>
         {steps.map((step) => (
           <div className="row" key={step.rank}>
-            <strong>{step.rank}.º</strong>
+            <strong>{step.rank === 4 ? '4.º…' : step.rank + '.º'}</strong>
             <b>{shown.includes(step) ? step.teams.map((t) => t.name).join(' · ') : 'Por revelar'}</b>
           </div>
         ))}
@@ -196,86 +222,101 @@ export default function Podium({
     )
   return (
     <>
-      <section className={'ceremony' + (display ? ' tv-final' : '') + (place === 1 ? ' victory' : '')}>
+      <section
+        className={
+          'ceremony' +
+          (display ? ' tv-final' : '') +
+          (won ? ' victory' : ' suspense') +
+          (rest ? ' with-rest' : '')
+        }
+      >
         <Stage />
-        {place === 1 && <Fireworks />}
+        {won && <Fireworks at={start + win} offset={offset} />}
         <div className="marquee">
           <div>
             <Snowflake /> Natal em Família <Snowflake />
           </div>
-          <h1>{title}</h1>
+          <h1 key={title}>{title}</h1>
         </div>
-        <div className={'stairs places-' + steps.length}>
-          {steps
-            .slice()
-            .sort((a, b) => [2, 1, 3].indexOf(a.rank) - [2, 1, 3].indexOf(b.rank))
-            .map((step) => {
-              const visible = shown.includes(step)
-              const first = step.rank === 1
-              return (
-                <div
-                  key={step.rank}
-                  className={'stair place-' + step.rank + (visible ? ' revealed' : '')}
-                >
-                  {visible ? (
-                    <div
-                      className={
-                        'medals' +
-                        (step.teams.length > 1 ? ' shared' : '') +
-                        (step.teams.length > 3 ? ' many' : '')
-                      }
-                    >
-                      {step.teams.map((t) => {
-                        const people = s.members.filter((m) => t.members.includes(m.id))
-                        return (
-                          <article className={first ? 'champion' : 'runner'} key={t.id}>
-                            <div className="award-photo">
-                              {first && <Crown className="crown" fill="#ffd46c" />}
-                              {t.photo ? (
-                                <img className="winning-photo" src={t.photo} alt={'Equipa ' + t.name} />
-                              ) : people.length ? (
-                                <div className="faces">
-                                  {people.slice(0, 8).map((m) => (
-                                    <Portrait key={m.id} member={m} />
+        {final ? (
+          <Showdown s={s} teams={finalists} elapsed={() => elapsed() - win + showdown} />
+        ) : (
+          <div
+            className={'stairs places-' + steps.filter((step) => step.rank < 4).length}
+            aria-hidden={closing}
+          >
+            {steps
+              .filter((step) => step.rank < 4)
+              .sort((a, b) => [2, 1, 3].indexOf(a.rank) - [2, 1, 3].indexOf(b.rank))
+              .map((step) => {
+                const visible = shown.includes(step)
+                const first = step.rank === 1
+                return (
+                  <div
+                    key={step.rank}
+                    className={'stair place-' + step.rank + (visible ? ' revealed' : '')}
+                  >
+                    {visible ? (
+                      <div
+                        className={
+                          'medals' +
+                          (step.teams.length > 1 ? ' shared' : '') +
+                          (step.teams.length > 3 ? ' many' : '')
+                        }
+                      >
+                        {step.teams.map((t) => {
+                          const people = s.members.filter((m) => t.members.includes(m.id))
+                          return (
+                            <article className={first ? 'champion' : 'runner'} key={t.id}>
+                              <div className="award-photo">
+                                {first && <Crown className="crown" fill="#ffd46c" />}
+                                <Picture team={t} s={s} alt={(t.solo ? '' : 'Equipa ') + t.name} />
+                              </div>
+                              <h2>{t.name}</h2>
+                              <b>{points(t)}</b>
+                              {first && !t.solo && people.length > 0 && (
+                                <div className="names">
+                                  {people.map((m) => (
+                                    <span key={m.id}>
+                                      {m.photo && t.photo && <Portrait member={m} />}
+                                      {m.name}
+                                    </span>
                                   ))}
                                 </div>
-                              ) : (
-                                <Trophy className="cup" strokeWidth={1.4} />
                               )}
-                            </div>
-                            <h2>{t.name}</h2>
-                            <b>
-                              {t.points} {t.points === 1 ? 'ponto' : 'pontos'}
-                            </b>
-                            {first && people.length > 0 && (
-                              <div className="names">
-                                {people.map((m) => (
-                                  <span key={m.id}>
-                                    {m.photo && t.photo && <Portrait member={m} />}
-                                    {m.name}
-                                  </span>
-                                ))}
-                              </div>
-                            )}
-                          </article>
-                        )
-                      })}
+                            </article>
+                          )
+                        })}
+                      </div>
+                    ) : step === next && step.rank === 3 ? (
+                      <Roulette teams={hidden} />
+                    ) : (
+                      <div className="mystery">?</div>
+                    )}
+                    <div className="plinth">
+                      <span>
+                        <Star fill="currentColor" />
+                        {step.rank}
+                        <Star fill="currentColor" />
+                      </span>
                     </div>
-                  ) : (
-                    <div className="mystery">?</div>
-                  )}
-                  <div className="plinth">
-                    <span>
-                      <Star fill="currentColor" />
-                      {step.rank}
-                      <Star fill="currentColor" />
-                    </span>
                   </div>
-                </div>
-              )
-            })}
-        </div>
+                )
+              })}
+          </div>
+        )}
+        {rest && !final && shown.includes(rest) && (
+          <div className="others">
+            {rest.teams.map((t, i) => (
+              <span key={t.id} style={{ animationDelay: (rest.teams.length - i - 1) * 0.18 + 's' }}>
+                {s.teams.filter((o) => o.points > t.points).length + 1}.º {t.name} · {t.points}
+              </span>
+            ))}
+          </div>
+        )}
         <div className="stage-base" />
+        {closing && <CloseUp s={s} teams={steps.at(-1)!.teams} />}
+        {won && <div className="flash" />}
       </section>
       {!display && controls}
     </>

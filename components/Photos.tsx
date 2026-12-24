@@ -78,7 +78,7 @@ export function PhotoPicker({
 export function Photo({ team, send }: { team: Team; send: Send }) {
   return (
     <PhotoPicker
-      label={team.photo ? 'Trocar foto' : 'Foto da equipa'}
+      label={team.photo ? 'Trocar foto' : team.solo ? 'Foto de ' + team.name : 'Foto da equipa'}
       onPhoto={(photo) => {
         if (confirm('Mostrar esta foto de ' + team.name + ' na sala e guardá-la no computador da TV?'))
           send({ type: 'photo', team: team.id, photo })

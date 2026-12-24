@@ -21,6 +21,24 @@ function Ball({ x, y }: { x: number; y: number }) {
     </g>
   )
 }
+function Bow({ x, y, fill = '#d33e32' }: { x: number; y: number; fill?: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`} fill={fill}>
+      <path d="M-3 2L-15 21L-7 19L-3 25L3 4ZM3 2L15 21L7 19L3 25L-3 4Z" />
+      <path d="M0 0Q-14-19-26-12Q-31 0-26 12Q-14 17 0 0ZM0 0Q14-19 26-12Q31 0 26 12Q14 17 0 0Z" />
+      <path d="M-7-2L-20-5M-7 2L-20 5M7-2L20-5M7 2L20 5" stroke="#fff" strokeWidth="2" opacity=".5" />
+      <rect x="-6" y="-7" width="12" height="14" rx="4" />
+      <rect x="-6" y="-7" width="12" height="14" rx="4" fill="#fff" opacity=".3" />
+    </g>
+  )
+}
+function Upright({ x, y, turn = 0 }: { x: number; y: number; turn?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) rotate(${180 + turn})`}>
+      <Cup x={0} y={0} />
+    </g>
+  )
+}
 export default function Illustration({ art }: { art?: string }) {
   return (
     <svg viewBox="0 0 300 180" aria-hidden="true">
@@ -105,6 +123,92 @@ export default function Illustration({ art }: { art?: string }) {
           />
           <circle r="6" fill="#c83b30" />
           <circle cy="17" r="6" fill="#237659" />
+        </g>
+      ) : art === 'swing' ? (
+        <g fill="none" strokeLinecap="round">
+          <path d="M92 20H208" stroke="#365677" strokeWidth="8" />
+          <path d="M150 22L193 91" stroke="#365677" strokeWidth="3" />
+          <path
+            d="M82 104Q112 140 158 140M82 104l1 14M82 104l13 4"
+            stroke="currentColor"
+            strokeWidth="5"
+          />
+          <g transform="translate(193 91) rotate(-32) scale(1.35)">
+            <Upright x={0} y={0} />
+          </g>
+          <Ball x={91} y={68} />
+        </g>
+      ) : art === 'flip' ? (
+        <g>
+          <path
+            d="M127 32V152M175 32V152M82 72H220M82 112H220"
+            stroke="#365677"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          {[
+            [104, 66],
+            [151, 106],
+            [198, 146],
+          ].map(([x, y]) => (
+            <g key={x} transform={`translate(${x} ${y}) scale(.75)`}>
+              <Cup x={0} y={0} />
+            </g>
+          ))}
+          <g fill="none" stroke="#24735b" strokeWidth="8">
+            <circle cx="198" cy="52" r="13" />
+            <circle cx="104" cy="132" r="13" />
+          </g>
+        </g>
+      ) : art === 'catch' ? (
+        <g>
+          <path
+            d="M70 60Q96 62 118 140Q138 44 186 76"
+            fill="none"
+            stroke="#365677"
+            strokeWidth="4"
+            strokeDasharray="2 10"
+            strokeLinecap="round"
+          />
+          <Ball x={70} y={58} />
+          <Ball x={150} y={62} />
+          <Ball x={197} y={84} />
+          <g transform="translate(200 92) scale(1.35)">
+            <Upright x={0} y={0} />
+          </g>
+          <g transform="translate(84 92) scale(1.35)">
+            <Upright x={0} y={0} />
+          </g>
+        </g>
+      ) : art === 'blow' ? (
+        <g>
+          <g fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round">
+            <path d="M52 82H118Q136 80 132 66Q124 54 113 65" />
+            <path d="M44 101H140" />
+            <path d="M58 120H116Q132 122 127 135Q119 144 110 135" />
+          </g>
+          <Cup x={164} y={149} />
+          <g transform="translate(196 142) rotate(24)">
+            <Cup x={0} y={0} />
+          </g>
+          <g transform="translate(226 112) rotate(68)">
+            <Cup x={0} y={0} />
+          </g>
+        </g>
+      ) : art === 'bows' ? (
+        <g>
+          {[-1, 1].map((side) => (
+            <g key={side} transform={`translate(${150 + side * 30} 92) scale(${side} 1) rotate(30)`}>
+              <rect x="-5" y="-92" width="10" height="52" rx="5" fill="#985023" />
+              <rect x="-3" y="-44" width="6" height="22" fill="#8ba3b0" />
+              <rect x="-15" y="-25" width="30" height="42" rx="6" fill="#b9ccd6" />
+              <path d="M-6-17V8M0-17V8M6-17V8" stroke="#7f99a7" strokeWidth="3" strokeLinecap="round" />
+            </g>
+          ))}
+          <Bow x={150} y={78} />
+          <Bow x={102} y={130} fill="#24735b" />
+          <Bow x={152} y={134} fill="#d08a20" />
+          <Bow x={202} y={130} fill="#357bae" />
         </g>
       ) : (
         <g transform="rotate(-8 150 100)">

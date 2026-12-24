@@ -15,6 +15,7 @@ import {
   Radio,
 } from 'lucide-react'
 import { ShuffleButton } from './TeamManager'
+import { isSolo } from '../game'
 import { camName } from './Dashcam'
 import { Modal, Heading } from './Common'
 import type { Session } from '../useRoom'
@@ -273,7 +274,7 @@ export function RemoteHome({ session }: { session: Session }) {
         <small>NO ECRÃ DA TV</small>
         <h2>{game?.name || 'Jogos de Natal'}</h2>
         <span>
-          {s.teams.length} equipas · {s.games.length} jogos
+          {s.teams.length} {isSolo(s) ? 'pessoas' : 'equipas'} · {s.games.length} jogos
         </span>
         {game ? (
           <button className="primary" onClick={() => send({ type: 'view', view: 'play' })}>
@@ -281,8 +282,11 @@ export function RemoteHome({ session }: { session: Session }) {
             Continuar jogo
           </button>
         ) : s.teams.length < 2 ? (
-          <button className="primary" onClick={() => send({ type: 'view', view: 'teams' })}>
-            Preparar equipas
+          <button
+            className="primary"
+            onClick={() => send({ type: 'view', view: isSolo(s) ? 'setup' : 'teams' })}
+          >
+            {isSolo(s) ? 'Adicionar pessoas' : 'Preparar equipas'}
           </button>
         ) : (
           <button className="primary" onClick={() => send({ type: 'view', view: 'scoreboard' })}>

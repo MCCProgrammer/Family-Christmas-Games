@@ -1,17 +1,24 @@
 import { useState } from 'react'
 import { Shuffle, Plus, X, Trash2 } from 'lucide-react'
-import { colors } from '../game'
+import { colors, isSolo } from '../game'
 import { Heading, Badge, type Props } from './Common'
 import { Photo, Portrait } from './Photos'
+const leaveSolo = (s: Props['s']) =>
+  !(isSolo(s) && s.history.length) ||
+  confirm('Passar a jogar em equipas? Os pontos que cada pessoa ganhou sozinha são apagados.')
 export function ShuffleButton({ s, send }: Props) {
+  const solo = isSolo(s)
+  if (solo && s.round) return null
   return (
     <button
       className="soft"
       onClick={() => {
         if (s.members.length < 2) send({ type: 'view', view: 'setup' })
         else if (
-          !s.teams.some((t) => t.members.length) ||
-          confirm('Voltar a distribuir todos os jogadores pelas equipas?')
+          solo
+            ? leaveSolo(s)
+            : !s.teams.some((t) => t.members.length) ||
+              confirm('Voltar a distribuir todos os jogadores pelas equipas?')
         ) {
           send({ type: 'shuffle' })
           send({ type: 'view', view: 'teams' })
@@ -26,17 +33,31 @@ export function ShuffleButton({ s, send }: Props) {
 export default function TeamManager({ s, send }: Props) {
   const [name, setName] = useState('')
   const [selected, setSelected] = useState('')
-  const color = selected || colors[s.teams.length % colors.length]
+  const solo = isSolo(s)
+  const teams = s.teams.filter((t) => !t.solo)
+  const color = selected || colors[teams.length % colors.length]
   return (
     <>
       <Heading title="Equipas">
         <ShuffleButton s={s} send={send} />
       </Heading>
+      {solo && s.members.length > 0 && (
+        <section className="panel stack">
+          <h3>A jogar sem equipas</h3>
+          <p>
+            Cada pessoa é a sua própria equipa.{' '}
+            {s.round
+              ? 'Termina o jogo atual para poderes formar equipas.'
+              : 'Cria ou sorteia equipas só se quiserem jogar em grupo.'}
+          </p>
+        </section>
+      )}
       <form
+        inert={solo && !!s.round}
         className="panel line wrap"
         onSubmit={(e) => {
           e.preventDefault()
-          if (name.trim()) {
+          if (name.trim() && leaveSolo(s)) {
             send({ type: 'team', name, color })
             setName('')
             setSelected('')
@@ -69,11 +90,13 @@ export default function TeamManager({ s, send }: Props) {
       </form>
       <p>
         {s.members.length
-          ? 'Toca num jogador para o colocar ou retirar da equipa.'
+          ? teams.length
+            ? 'Toca num jogador para o colocar ou retirar da equipa.'
+            : ''
           : 'Podes jogar só com nomes de equipas ou adicionar jogadores em Família.'}
       </p>
       <div className="grid two">
-        {s.teams.map((team) => (
+        {teams.map((team) => (
           <article key={team.id} className="panel stack">
             <div className="row">
               <div className="line">

@@ -463,6 +463,26 @@ main {
   color: #cd853b;
   background: #ffedc8;
 }
+.swing {
+  color: #b0597a;
+  background: #f8dfe6;
+}
+.flip {
+  color: #7466a8;
+  background: #e6e1f4;
+}
+.catch {
+  color: #5f94b1;
+  background: #d9ebf3;
+}
+.blow {
+  color: #4b9690;
+  background: #d5eeea;
+}
+.bows {
+  color: #cd853b;
+  background: #ffedc8;
+}
 .game-info {
   display: flex;
   align-items: center;

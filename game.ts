@@ -1,4 +1,5 @@
-import type { Room, Action, Game, Duel, Team } from './types'
+import { podiumSteps } from './ceremony'
+import type { Room, Action, Game, Duel, Team, Round } from './types'
 
 export const avatars = ['🎅', '🤶', '🎄', '🎁', '⛄', '🦌', '🔔', '🍪', '🥛', '🕯️', '🐧', '❄️']
 export const colors = [
@@ -60,12 +61,108 @@ export const suggestions: Game[] = [
     description:
       'Cada pessoa tenta levar uma bolacha da testa até à boca sem usar as mãos. Contem os sucessos de cada equipa em cinco tentativas.',
   },
+  {
+    id: 'swing',
+    art: 'swing',
+    name: 'Balançar o copo',
+    type: 'points-only',
+    scoreMetric: 'Acertos',
+    description:
+      'Pendurem um copo num fio e ponham-no a balançar. A dois passos, tentem acertar com bolinhas lá dentro. Contem os acertos de cada equipa em 10 tentativas.',
+  },
+  {
+    id: 'flip',
+    art: 'flip',
+    name: 'Flip tac toe',
+    type: 'points-only',
+    scoreMetric: 'Rondas ganhas',
+    description:
+      'Marquem uma grelha do jogo do galo na mesa. Cada equipa vira o seu copo a partir da beira da mesa e, quando ele cai direito, ocupa uma casa. Três em linha ganham a ronda. Joguem à melhor de três.',
+  },
+  {
+    id: 'catch',
+    art: 'catch',
+    name: 'Apanhar bolinhas com os copos',
+    type: 'points-only',
+    scoreMetric: 'Bolinhas',
+    description:
+      'Lancem as bolinhas com um ressalto na mesa e apanhem-nas com um copo em cada mão. Contem as bolinhas que cada equipa apanha num minuto.',
+  },
+  {
+    id: 'blow',
+    art: 'blow',
+    name: 'Soprar contra os copos',
+    type: 'time-based',
+    description:
+      'Alinhem 10 copos de plástico na beira da mesa. Com as mãos atrás das costas, soprem até os deitar todos abaixo.',
+  },
+  {
+    id: 'bows',
+    art: 'bows',
+    name: 'Apanhar os laços com as espátulas',
+    type: 'points-only',
+    scoreMetric: 'Laços',
+    description:
+      'Espalhem laços de presente na mesa. Com uma espátula em cada mão, levem-nos para uma taça sem lhes tocar com os dedos. Contem os laços que cada equipa apanha num minuto.',
+  },
 ]
+const catalog = 2
 export function fresh(): Room {
-  return { view: 'home', members: [], teams: [], games: suggestions, history: [], clips: [] }
+  return { view: 'home', members: [], teams: [], games: suggestions, history: [], clips: [], catalog }
+}
+// Rooms saved in the browser keep their own game list. Offer new suggestions once,
+// so a game deleted afterwards stays deleted.
+export function upgrade(s: Room): Room {
+  if ((s.catalog ?? 1) >= catalog) return settle(s)
+  const added = ['swing', 'flip', 'catch', 'gift', 'blow', 'bows']
+  const known = new Set(s.games.flatMap((g) => [g.id, g.name.trim().toLowerCase()]))
+  const games = suggestions.filter(
+    (g) => added.includes(g.id) && !known.has(g.id) && !known.has(g.name.toLowerCase()),
+  )
+  // Rounds used to store a flag and a single player per team.
+  const old = s.round as (Round & { individual?: boolean }) | undefined
+  const { individual, ...round } = old ?? ({} as Round & { individual?: boolean })
+  if (individual) round.size = 1
+  if (round.duel?.players)
+    round.duel = {
+      ...round.duel,
+      players: Object.fromEntries(
+        Object.entries(round.duel.players).map(([id, who]) => [id, [who].flat()]),
+      ),
+    }
+  return settle({ ...s, catalog, games: [...s.games, ...games], round: old && round })
+}
+// Until someone creates a team, each person is a team of one.
+export const isSolo = (s: Room) => s.teams.every((t) => t.solo)
+function settle(s: Room): Room {
+  if (!isSolo(s)) {
+    // Points won alone do not carry over to teams.
+    const teams = s.teams.filter((t) => !t.solo)
+    const history = s.history.filter((h) => !h.teamId.startsWith('solo-'))
+    if (teams.length === s.teams.length && history.length === s.history.length) return s
+    return { ...s, teams, history }
+  }
+  const teams = s.members.map((m, i): Team => {
+    const id = 'solo-' + m.id
+    const old = s.teams.find((t) => t.id === id)
+    if (old && old.name === m.name && old.solo!.avatar === m.avatar && old.solo!.photo === m.photo)
+      return old
+    return {
+      color: colors[i % colors.length],
+      points: 0,
+      ...old,
+      id,
+      name: m.name,
+      members: [m.id],
+      solo: { avatar: m.avatar, photo: m.photo },
+    }
+  })
+  if (teams.length === s.teams.length && teams.every((t, i) => t === s.teams[i])) return s
+  return { ...s, teams, history: s.history.filter((h) => teams.some((t) => t.id === h.teamId)) }
 }
 export const elapsed = (duel: Duel, now: number) =>
   duel.elapsed + (duel.started === null ? 0 : Math.max(0, now - duel.started))
+export const finished = (duel: Duel) => duel.teams.every((id) => id in duel.values)
 export function clock(ms: number) {
   const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
   return pad(ms / 60000) + ':' + pad((ms / 1000) % 60) + ',' + pad((ms / 10) % 100)
@@ -88,15 +185,23 @@ export function plan(s: Room) {
   const round = s.round!
   const counts = round.turns ?? {}
   const played = round.played ?? {}
-  const player = (t: Team) =>
-    round.individual ? [...t.members].sort((a, b) => (played[a] || 0) - (played[b] || 0))[0] : undefined
+  const solo = isSolo(s)
+  const size = solo ? 0 : (round.size ?? 0)
+  const players = (t: Team) => {
+    const drawn = round.lineup?.[t.id]
+    // The team may have changed since the draw.
+    return drawn?.length === Math.min(size, t.members.length) &&
+      drawn.every((id) => t.members.includes(id))
+      ? drawn
+      : leastPlayed(s, t.members).slice(0, size)
+  }
   const remaining = (t: Team) =>
-    round.individual && t.members.length
+    size && t.members.length
       ? t.members.filter((id) => !played[id]).length
       : Number(!(t.id in round.best))
   const order = [...s.teams]
   const index = new Set(s.history.map((h) => h.timestamp)).size
-  if (order.length > 2) {
+  if (!solo && order.length > 2) {
     // With odd numbers rotate the extra turn as well as the opponent.
     if (order.length % 2) order.push(...order.splice(0, index % order.length))
     const ring: (Team | undefined)[] = order.slice(1)
@@ -112,20 +217,39 @@ export function plan(s: Room) {
     }
   }
   if (order.length > 2)
-    order.sort((a, b) => remaining(b) - remaining(a) || (counts[a.id] || 0) - (counts[b.id] || 0))
-  const pair = s.teams.length > 2 && round.picked ? round.picked : order.slice(0, 2).map((t) => t.id)
+    order.sort(
+      (a, b) =>
+        remaining(b) - remaining(a) ||
+        (solo
+          ? (s.plays?.[a.id] ?? 0) - (s.plays?.[b.id] ?? 0)
+          : (counts[a.id] || 0) - (counts[b.id] || 0)),
+    )
+  const seats = solo ? (round.seats ?? 2) || order.length : 2
+  const pair = s.teams.length > 2 && round.picked ? round.picked : order.slice(0, seats).map((t) => t.id)
   const pending = order.reduce((n, t) => n + remaining(t), 0)
-  return { pair, player, remaining, pending }
+  // People choose which games they join, so only announce the next match on request.
+  const announce =
+    !!round.drawnAt || !!round.picked || (solo ? !Object.keys(round.best).length : pending > 0)
+  return { pair, players, remaining, pending, seats, announce }
+}
+// Everyone plays once in the current game before repeating. Then tonight's total decides.
+function leastPlayed(s: Room, ids: string[]) {
+  const count = (from: Record<string, number> | undefined, id: string) => from?.[id] ?? 0
+  return [...ids].sort(
+    (a, b) =>
+      count(s.round?.played, a) - count(s.round?.played, b) || count(s.plays, a) - count(s.plays, b),
+  )
+}
+function shuffled<T>(items: T[]) {
+  const pool = [...items]
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+  return pool
 }
 
-export function podiumSteps(teams: Team[]) {
-  const sorted = [...teams].sort((a, b) => b.points - a.points)
-  const place = (team: Team) => sorted.findIndex((t) => t.points === team.points) + 1
-  return [3, 2, 1]
-    .map((rank) => ({ rank, teams: sorted.filter((t) => place(t) === rank) }))
-    .filter((step) => step.teams.length)
-}
-export const revealTime = (index: number) => 2600 + index * 4200
+const undrawn = { picked: undefined, lineup: undefined, drawnAt: undefined }
 const uid = () => Math.random().toString(36).slice(2, 12)
 const validName = (name: string) => typeof name === 'string' && name.trim() && name.length <= 48
 const validPhoto = (value: unknown, limit: number) =>
@@ -134,11 +258,15 @@ const validPhoto = (value: unknown, limit: number) =>
     value.length < limit &&
     /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value))
 export function change(s: Room, a: Action, now = Date.now()): Room {
+  return settle(reduce(s, a, now))
+}
+function reduce(s: Room, a: Action, now: number): Room {
   const { teams, members, games, round } = s
   const hasTeam = (id: string) => teams.some((t) => t.id === id)
   const game = games.find((g) => g.id === round?.game)
   const timed = game?.type === 'time-based'
   const duel = round?.duel
+  const solo = isSolo(s)
   const withDuel = (d: Duel) => ({ ...s, round: { ...round!, duel: d } })
   switch (a.type) {
     case 'view':
@@ -155,8 +283,8 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       }
     case 'advancePodium': {
       if (s.view !== 'podium' || s.podiumAt === undefined) break
-      const next = podiumSteps(teams).findIndex((_, i) => s.podiumAt! + revealTime(i) > now)
-      if (next >= 0) return { ...s, podiumAt: now - revealTime(next) }
+      const next = podiumSteps(teams).find((step) => s.podiumAt! + step.at > now)
+      if (next) return { ...s, podiumAt: now - next.at }
       break
     }
     case 'music':
@@ -177,8 +305,15 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       if (members.some((m) => m.id === a.id) && validPhoto(a.photo, 40000))
         return { ...s, members: members.map((m) => (m.id === a.id ? { ...m, photo: a.photo } : m)) }
       break
+    case 'rename':
+      if (validName(a.name) && members.some((m) => m.id === a.id && m.name !== a.name.trim()))
+        return {
+          ...s,
+          members: members.map((m) => (m.id === a.id ? { ...m, name: a.name.trim() } : m)),
+        }
+      break
     case 'team':
-      if (validName(a.name) && colors.includes(a.color))
+      if (validName(a.name) && colors.includes(a.color) && !(solo && round))
         return {
           ...s,
           teams: [...teams, { id: uid(), name: a.name.trim(), color: a.color, members: [], points: 0 }],
@@ -208,7 +343,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       break
     }
     case 'remove':
-      if (a.group === 'members')
+      if (a.group === 'members' && !(solo && round))
         return {
           ...s,
           members: members.filter((m) => m.id !== a.id),
@@ -220,7 +355,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         return { ...s, games: games.filter((g) => g.id !== a.id) }
       break
     case 'assign':
-      if (!members.some((m) => m.id === a.member) || !hasTeam(a.team)) break
+      if (solo || !members.some((m) => m.id === a.member) || !hasTeam(a.team)) break
       return {
         ...s,
         teams: teams.map((t) => ({
@@ -232,13 +367,9 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         })),
       }
     case 'shuffle': {
-      if (members.length < 2) break
-      const pool = members.map((m) => m.id)
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-        ;[pool[i], pool[j]] = [pool[j], pool[i]]
-      }
-      const groups = [...teams]
+      if (members.length < 2 || (solo && round)) break
+      const pool = shuffled(members.map((m) => m.id))
+      const groups = teams.filter((t) => !t.solo)
       while (groups.length < 2)
         groups.push({
           id: uid(),
@@ -266,22 +397,51 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       break
     case 'discard':
       return { ...s, view: 'games', round: undefined }
-    case 'individual':
-      if (round && !duel && !Object.keys(round.best).length)
-        return { ...s, round: { ...round, individual: a.on === true, picked: undefined } }
+    case 'size':
+      if (
+        !solo &&
+        round &&
+        !duel &&
+        !Object.keys(round.best).length &&
+        [undefined, 1, 2].includes(a.size)
+      )
+        return { ...s, round: { ...round, ...undrawn, size: a.size } }
       break
+    case 'seats':
+      if (solo && round && !duel && Number.isInteger(a.seats) && a.seats >= 0 && a.seats !== 1)
+        return { ...s, round: { ...round, ...undrawn, seats: a.seats } }
+      break
+    case 'draw': {
+      if (!round || duel || teams.length < 2) break
+      const { remaining, seats } = plan(s)
+      // Random order first: the stable sorts below only leave ties to chance.
+      const order = shuffled(teams).sort(
+        (a, b) =>
+          Number(!remaining(a)) - Number(!remaining(b)) ||
+          (s.plays?.[a.id] ?? 0) - (s.plays?.[b.id] ?? 0),
+      )
+      const lineup = Object.fromEntries(
+        teams.map((t) => [t.id, leastPlayed(s, shuffled(t.members)).slice(0, round.size ?? 0)]),
+      )
+      const picked = teams.length > 2 ? order.slice(0, seats).map((t) => t.id) : undefined
+      return { ...s, round: { ...round, picked, lineup, drawnAt: now } }
+    }
     case 'countdown':
       if (round && !duel) return { ...s, round: { ...round, countdown: a.on === true } }
       break
     case 'autoPair':
-      if (round && !duel) return { ...s, round: { ...round, picked: undefined } }
+      if (round && !duel) return { ...s, round: { ...round, ...undrawn } }
       break
     case 'pick': {
       if (!round || duel || !hasTeam(a.id)) break
       const picked = plan(s).pair
       if (picked.includes(a.id))
-        return { ...s, round: { ...round, picked: picked.filter((id) => id !== a.id) } }
-      if (picked.length < 2) return { ...s, round: { ...round, picked: [...picked, a.id] } }
+        return {
+          ...s,
+          round: { ...round, drawnAt: undefined, picked: picked.filter((id) => id !== a.id) },
+        }
+      if (solo || picked.length < 2)
+        return { ...s, round: { ...round, drawnAt: undefined, picked: [...picked, a.id] } }
       break
     }
     case 'start':
@@ -289,17 +449,15 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         round &&
         !duel &&
         Array.isArray(a.teams) &&
-        a.teams.length === 2 &&
-        new Set(a.teams).size === 2 &&
+        (solo ? a.teams.length >= 2 : a.teams.length === 2) &&
+        new Set(a.teams).size === a.teams.length &&
         a.teams.every(hasTeam)
       ) {
-        const { player } = plan(s)
+        const lineup = plan(s).players
         const goAt = round.countdown === false ? now : now + 3000
-        const players: Record<string, string> = {}
-        for (const id of a.teams) {
-          const who = player(teams.find((t) => t.id === id)!)
-          if (who) players[id] = who
-        }
+        const players = Object.fromEntries(
+          a.teams.map((id) => [id, lineup(teams.find((t) => t.id === id)!)]),
+        )
         return withDuel({
           teams: a.teams,
           players,
@@ -311,7 +469,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       }
       break
     case 'restart':
-      if (duel && timed && duel.started === null && Object.keys(duel.values).length < 2) {
+      if (duel && timed && duel.started === null && !finished(duel)) {
         const goAt = round!.countdown === false ? undefined : now + 3000
         return withDuel({ ...duel, goAt, started: goAt ?? now, elapsed: 0, values: {} })
       }
@@ -320,7 +478,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       if (round) return { ...s, round: { ...round, duel: undefined } }
       break
     case 'pause':
-      if (duel && timed && now >= (duel.goAt ?? 0) && Object.keys(duel.values).length < 2)
+      if (duel && timed && now >= (duel.goAt ?? 0) && !finished(duel))
         return withDuel({
           ...duel,
           elapsed: elapsed(duel, now),
@@ -339,7 +497,7 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
         const time = elapsed(duel, now)
         const values = { ...duel.values, [a.id]: time }
         return withDuel(
-          Object.keys(values).length === 2
+          finished({ ...duel, values })
             ? { ...duel, values, elapsed: time, started: null }
             : { ...duel, values },
         )
@@ -354,18 +512,23 @@ export function change(s: Room, a: Action, now = Date.now()): Room {
       }
       break
     case 'save': {
-      if (!round || !duel || now < (duel.goAt ?? 0) || Object.keys(duel.values).length !== 2) break
+      if (!round || !duel || now < (duel.goAt ?? 0) || !finished(duel)) break
       const best = { ...round.best }
       for (const [id, n] of Object.entries(duel.values))
         best[id] = (timed ? Math.min : Math.max)(best[id] ?? n, n)
       const turns = { ...round.turns },
-        played = { ...round.played }
+        played = { ...round.played },
+        plays = { ...s.plays }
       for (const id of duel.teams) {
         turns[id] = (turns[id] || 0) + 1
-        const who = duel.players?.[id]
-        if (who) played[who] = (played[who] || 0) + 1
+        plays[id] = (plays[id] || 0) + 1
+        const lineup = duel.players?.[id] ?? []
+        for (const who of lineup) played[who] = (played[who] || 0) + 1
+        // Without a lineup the whole team was in the duel.
+        for (const who of lineup.length ? lineup : (teams.find((t) => t.id === id)?.members ?? []))
+          plays[who] = (plays[who] || 0) + 1
       }
-      return { ...s, round: { ...round, best, turns, played, picked: undefined, duel: undefined } }
+      return { ...s, plays, round: { ...round, ...undrawn, best, turns, played, duel: undefined } }
     }
     case 'award': {
       if (!round || duel || !Object.keys(round.best).length) break

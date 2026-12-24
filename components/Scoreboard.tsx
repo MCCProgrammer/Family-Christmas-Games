@@ -16,8 +16,8 @@ export default function Scoreboard({ s, send }: Props) {
         </button>
       </Heading>
       {!sorted.length && (
-        <button className="soft" onClick={() => send({ type: 'view', view: 'teams' })}>
-          Criar equipas
+        <button className="soft" onClick={() => send({ type: 'view', view: 'setup' })}>
+          Adicionar pessoas
         </button>
       )}
       <div className="stack">

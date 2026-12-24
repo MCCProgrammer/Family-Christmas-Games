@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { change, fresh } from './game'
+import { change, fresh, upgrade } from './game'
 import {
   emptyStudio,
   type Studio,
@@ -26,6 +26,8 @@ function restore(): Room {
       const saved = localStorage.getItem('christmas-' + key)
       if (saved && Array.isArray(JSON.parse(saved))) room[key] = JSON.parse(saved)
     }
+    room.plays = JSON.parse(localStorage.getItem('christmas-plays') || 'null') ?? undefined
+    room.catalog = Number(localStorage.getItem('christmas-catalog')) || undefined
     const saved = localStorage.getItem('christmas-round')
     if (saved) {
       const round = JSON.parse(saved)
@@ -34,7 +36,7 @@ function restore(): Room {
   } catch {
     /* Storage may be disabled in private browsing. */
   }
-  return room
+  return upgrade(room)
 }
 
 export function useRoom() {
@@ -116,7 +118,7 @@ export function useRoom() {
   useEffect(() => {
     if (status || !['tv', 'solo'].includes(link.role)) return
     try {
-      for (const name of ['members', 'games', 'history', 'teams', 'round'] as const)
+      for (const name of ['members', 'games', 'history', 'teams', 'round', 'plays', 'catalog'] as const)
         localStorage.setItem('christmas-' + name, JSON.stringify(room[name] ?? null))
       setWarning('')
     } catch {

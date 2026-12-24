@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createWriteStream } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { WebSocketServer, WebSocket } from 'ws'
-import { change, fresh } from './game'
+import { change, fresh, upgrade } from './game'
 import type { Room } from './types'
 import { angle, highlight } from './highlights'
 
@@ -269,7 +269,15 @@ sockets.on('connection', (ws, req) => {
                 : null
         if (!mode) return ws.close(4003)
         if (!room && mode === 'tv')
-          room = { ...fresh(), ...a.saved, clips: [], view: 'home', replay: undefined, cheer: undefined }
+          room = upgrade({
+            ...fresh(),
+            catalog: undefined,
+            ...a.saved,
+            clips: [],
+            view: 'home',
+            replay: undefined,
+            cheer: undefined,
+          })
         clearTimeout(timeout)
 
         peers.set(ws, mode)
@@ -309,8 +317,8 @@ sockets.on('connection', (ws, req) => {
         )
           hub.cancelFinish()
         if (
-          ['view', 'award', 'discard', 'save', 'select'].includes(a.type) &&
-          !(hub.state.layout === 'split' && a.type === 'save') &&
+          ['view', 'award', 'discard', 'save', 'select', 'draw'].includes(a.type) &&
+          !(hub.state.layout === 'split' && ['save', 'draw'].includes(a.type)) &&
           hub.state.layout !== 'off'
         ) {
           hub.state.layout = 'off'

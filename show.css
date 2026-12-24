@@ -34,6 +34,12 @@
   font-size: 2vw;
   color: #ffdf9a;
 }
+.drawn > * {
+  animation: arrival 0.6s both;
+}
+.drawn > :nth-child(2) {
+  animation-delay: 0.5s;
+}
 .countdown {
   position: fixed;
   inset: 0;
@@ -229,7 +235,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .countdown strong {
+  .countdown strong,
+  .drawn > * {
     animation: none;
   }
 }
@@ -407,6 +414,7 @@
   width: 1.35em;
 }
 .marquee h1 {
+  animation: title 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
   font-size: min(9.5vh, 9vw);
   color: #fff7d9;
   text-shadow: 0 0.06em 0.22em #062831;
@@ -624,7 +632,7 @@
 .revealed .plinth {
   color: #17373a;
   height: var(--rise);
-  font-size: calc(var(--rise) * 0.66);
+  font-size: min(calc(var(--rise) * 0.66), 11vw);
   border-color: #fff8df;
   background:
     linear-gradient(100deg, #ffffff33, transparent 35%, #fff5 64%, transparent),
@@ -652,10 +660,15 @@
   box-shadow: 0 1.5vh 2vh #0007;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ceremony .medals,
-  .ceremony .beam,
-  .ceremony .flake {
-    animation: none;
+  .ceremony *,
+  .ceremony *::before {
+    animation: none !important;
+  }
+  .ceremony .flash {
+    display: none;
+  }
+  .ceremony .word span {
+    opacity: 1;
   }
   .ceremony .plinth {
     transition: none;
@@ -693,4 +706,392 @@
     height: 9vw;
     font-size: 6vw;
   }
+}
+
+/* The final: lights down, two finalists, blackout and the winner. */
+@keyframes title {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+.scenery {
+  transition: filter 1.4s;
+}
+.suspense .scenery {
+  filter: brightness(0.45);
+}
+.victory {
+  background: radial-gradient(ellipse at 50% 72%, #c98a2c 0, #7a3b2a 32%, #2c2438 66%, #0b1826 100%);
+}
+.with-rest .stairs {
+  bottom: 14%;
+}
+.with-rest .stage-base {
+  bottom: 12%;
+}
+.with-rest .place-1 {
+  --rise: 18vh;
+  --picture: 20vh;
+}
+.others {
+  position: absolute;
+  bottom: 2%;
+  left: 3%;
+  width: 94%;
+  height: 8.5%;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: 0.7vh 0.8vw;
+  overflow: hidden;
+  font-size: min(2.3vh, 2.6vw);
+  font-weight: 650;
+}
+.others span {
+  background: #ffffff1c;
+  border-radius: 99px;
+  padding: 0.25em 0.9em;
+  line-height: 1.35;
+  white-space: nowrap;
+  animation: arrival 0.6s both;
+}
+.mystery.rolling {
+  animation: pulse 0.68s ease-in-out infinite alternate;
+  border-color: #ffd980;
+  overflow: hidden;
+}
+.mystery .badge {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+@keyframes pulse {
+  to {
+    transform: scale(1.14);
+  }
+}
+.showdown {
+  position: absolute;
+  inset: 22% 4% 8%;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  place-items: center;
+  gap: 2vh 7vw;
+  --metal: #ffd980;
+  --picture: min(38vh, 34vw);
+  transition: opacity 0.12s;
+}
+.showdown:has(> :nth-child(3)) {
+  --picture: min(32vh, 23vw);
+  gap: 2vh 4vw;
+}
+.showdown:has(> :nth-child(3)) article {
+  max-width: 26vw;
+}
+.showdown.crowded {
+  --picture: 17vh;
+  gap: 1.5vh 4vw;
+}
+.showdown article {
+  max-width: 42vw;
+  opacity: 0.45;
+  transform: scale(0.9);
+  transition:
+    transform 0.25s,
+    opacity 0.25s;
+}
+.showdown article.lit {
+  opacity: 1;
+  transform: scale(1.06);
+}
+.showdown .lit .winning-photo,
+.showdown .lit .faces,
+.showdown .lit .cup {
+  box-shadow: 0 0 7vh 1vh #ffcf6e;
+}
+.showdown h2,
+.close-up h2 {
+  font-size: min(6.5vh, 6vw);
+  line-height: 1.1;
+  margin-top: 1.5vh;
+  overflow-wrap: anywhere;
+}
+.showdown.crowded h2 {
+  font-size: min(3.4vh, 4vw);
+}
+.showdown.climax article {
+  opacity: 0.85;
+  animation: tremble 0.16s linear infinite alternate;
+}
+.showdown.climax article:nth-child(even) {
+  animation-direction: alternate-reverse;
+}
+@keyframes tremble {
+  from {
+    transform: translate(-0.35vh, 0.2vh) rotate(-0.5deg);
+  }
+  to {
+    transform: translate(0.35vh, -0.2vh) rotate(0.5deg);
+  }
+}
+.showdown.dark {
+  opacity: 0;
+}
+.ceremony:has(.showdown.dark)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #03090f;
+}
+.winning-photo,
+.showdown .faces {
+  object-fit: cover;
+}
+.showdown .winning-photo,
+.close-up .winning-photo {
+  height: var(--picture);
+}
+.faces.one {
+  font-size: calc(var(--picture) * 0.6);
+  width: var(--picture);
+  height: var(--picture);
+  padding: 0;
+  margin: auto;
+  align-items: center;
+  line-height: 1;
+}
+.faces.one .portrait {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.4vh;
+}
+.close-up {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding-top: 17vh;
+  display: flex;
+  flex-wrap: wrap;
+  place-content: center;
+  gap: 3vh 5vw;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 55%, #e8a93d, #96421f 45%, #2b1526);
+  --metal: #ffe3a0;
+  --picture: min(46vh, 60vw);
+  animation: leave 0.9s 7.1s both;
+}
+.close-up.shared {
+  --picture: min(30vh, 34vw);
+}
+.close-up.shared:has(> :nth-child(5)) {
+  --picture: 15vh;
+}
+.close-up article {
+  position: relative;
+  animation: entrance 0.9s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.close-up h2 {
+  font-size: min(12vh, 11vw);
+  color: #fff7d9;
+  text-shadow: 0 0.05em 0.2em #5a1f10;
+}
+.close-up.shared h2 {
+  font-size: min(6vh, 6vw);
+}
+.close-up b {
+  font-size: min(4.6vh, 5vw);
+  color: #ffe9b8;
+}
+.close-up .crown {
+  width: 11vh;
+  height: 11vh;
+  top: -8vh;
+  left: calc(50% - 5.5vh);
+  animation: crown 0.9s 1s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.word {
+  display: inline-block;
+  margin: 0 0.14em;
+}
+.word span {
+  display: inline-block;
+  animation: letter 0.55s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+}
+.rays {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  width: 260vmax;
+  height: 260vmax;
+  margin: -130vmax;
+  background: repeating-conic-gradient(#fff3c42e 0 9deg, transparent 9deg 18deg);
+  animation: rays 40s linear infinite;
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: #fffbe9;
+  pointer-events: none;
+  animation: flash 1.3s ease-out both;
+}
+@keyframes flash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes rays {
+  to {
+    rotate: 1turn;
+  }
+}
+@keyframes entrance {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+@keyframes crown {
+  from {
+    opacity: 0;
+    transform: translateY(-40vh) rotate(-30deg);
+  }
+}
+@keyframes letter {
+  from {
+    opacity: 0;
+    transform: translateY(0.7em) scale(0.4);
+  }
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+/* People without teams. */
+.face {
+  font-size: 1.9em;
+  line-height: 1;
+}
+.duel .face {
+  font-size: 60px;
+}
+.screen .face {
+  font-size: 3vw;
+}
+.screen .live-pair .face {
+  font-size: 9vh;
+}
+.mystery .face {
+  font-size: 6vh;
+}
+.grid.people {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+.screen .live-pair.crowded {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6vh 1.6vw;
+}
+.live-pair.crowded > div {
+  flex: 0 1 22vw;
+  gap: 0.6vh;
+}
+.screen .live-pair.crowded .badge {
+  width: 9vh;
+  height: 9vh;
+}
+.screen .live-pair.crowded .face {
+  font-size: 5.5vh;
+}
+.live-pair.crowded h2 {
+  font-size: 2.2vw;
+}
+.live-pair.crowded strong {
+  font-size: 2.6vw;
+}
+.tv-list.crowded {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.3vh 1.5vw;
+  width: 90vw;
+  font-size: 2vw;
+}
+.tv-list.crowded .badge {
+  width: 3.6vw;
+  height: 3.6vw;
+}
+.tv-list.crowded .face {
+  font-size: 2.2vw;
+}
+.race-board.crowded {
+  gap: 0.8vh;
+  font-size: 1.4vw;
+}
+.race-board.crowded .lane {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5vw 1vw;
+}
+.race-board.crowded .badge {
+  width: 2.4vw;
+  height: 2.4vw;
+}
+.race-board.crowded .lane strong {
+  font-size: 1.5vw;
+}
+.race-board .face {
+  font-size: 1.6vw;
+}
+@media (max-width: 700px) {
+  .grid.people {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .people .choose {
+    padding: 10px;
+    gap: 10px;
+    font-size: 16px;
+  }
+  .duel .face {
+    font-size: 30px;
+  }
+}
+.medals.many b {
+  font-size: min(2vh, 1.4vw);
+}
+button.rename {
+  background: none;
+  color: inherit;
+  font: inherit;
+  padding: 8px 4px;
+  min-height: 0;
+  gap: 8px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.rename svg {
+  width: 15px;
+  height: 15px;
+  opacity: 0.5;
+  flex: none;
+}
+input.rename {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+}
+.members .line:first-child {
+  flex: 1 1 150px;
+  min-width: 0;
 }

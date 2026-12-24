@@ -6,8 +6,8 @@ import type { Session } from '../useRoom'
 import { rolling, signal } from '../rtc'
 import { camName } from './Dashcam'
 import { Badge } from './Common'
-import { Timer, Player } from './PlayGame'
-import { clock, plan } from '../game'
+import { Timer, Players } from './PlayGame'
+import { clock, finished as over, plan } from '../game'
 
 type Feed = {
   pc: RTCPeerConnection
@@ -143,6 +143,7 @@ export default function Live({ session }: { session: Session }) {
   const duel = room.round?.duel
   const game = room.games.find((g) => g.id === room.round?.game)
   const next = room.round ? plan(room) : undefined
+  const upcoming = next?.announce
   const timed = game?.type === 'time-based'
   const showInvite = layout === 'invite' && !shot
   const { link } = session
@@ -219,18 +220,23 @@ export default function Live({ session }: { session: Session }) {
       {shot ? (
         <div className="photo-count">{count || '📸'}</div>
       ) : split ? (
-        <aside className="race-board">
+        <aside
+          className={
+            'race-board' +
+            ((duel?.teams.length ?? (upcoming ? next!.pair.length : 0)) > 3 ? ' crowded' : '')
+          }
+        >
           <div>
             <small>
               {duel
                 ? timed
                   ? duel.started === null
-                    ? Object.keys(duel.values).length === 2
+                    ? over(duel)
                       ? 'Fim do duelo'
                       : 'Em pausa'
                     : 'Cronómetro'
                   : game?.scoreMetric || 'Pontos'
-                : next?.pending
+                : upcoming
                   ? 'Próximo duelo'
                   : 'Classificação'}
             </small>
@@ -246,7 +252,7 @@ export default function Live({ session }: { session: Session }) {
                       <Badge team={team} />
                       <b>{team.name}</b>
                     </div>
-                    <Player room={room} id={duel.players?.[id]} />
+                    <Players room={room} ids={duel.players?.[id]} />
                     <strong>
                       {timed
                         ? finished
@@ -259,7 +265,7 @@ export default function Live({ session }: { session: Session }) {
                   </div>
                 )
               })
-            : next?.pending
+            : upcoming
               ? room.teams
                   .filter((t) => next.pair.includes(t.id))
                   .map((t) => (
@@ -268,7 +274,7 @@ export default function Live({ session }: { session: Session }) {
                         <Badge team={t} />
                         {t.name}
                       </div>
-                      <Player room={room} id={next.player(t)} />
+                      <Players room={room} ids={next.players(t)} />
                     </div>
                   ))
               : [...room.teams]

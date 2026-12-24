@@ -1,18 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Check, Minus, Pause, Play, Plus, Trophy } from 'lucide-react'
-import { clock, elapsed, rank, plan } from '../game'
+import { Check, Minus, Pause, Play, Plus, Shuffle, Trophy } from 'lucide-react'
+import { clock, elapsed, finished, isSolo, rank, plan } from '../game'
 import { Badge, Heading, type Props } from './Common'
 import type { Duel, Room } from '../types'
 import { Portrait } from './Photos'
 
-export function Player({ room, id }: { room: Room; id?: string }) {
-  const who = room.members.find((m) => m.id === id)
-  return who ? (
-    <span className="player contender">
-      <Portrait member={who} />
-      {who.name}
-    </span>
-  ) : null
+export function Players({ room, ids = [] }: { room: Room; ids?: string[] }) {
+  return ids.map((id) => {
+    const who = room.members.find((m) => m.id === id)
+    return (
+      who && (
+        <span className="player contender" key={id}>
+          <Portrait member={who} />
+          {who.name}
+        </span>
+      )
+    )
+  })
 }
 
 export function Countdown({ at, offset }: { at?: number; offset: number }) {
@@ -54,23 +58,41 @@ export function Timer({ duel, offset }: { duel: Duel; offset: number }) {
   }, [duel.started])
   return <strong className="clock">{clock(elapsed(duel, Date.now() + offset))}</strong>
 }
+function Count({ s, send }: Props) {
+  return (
+    <label className="line">
+      <input
+        type="checkbox"
+        checked={s.round!.countdown !== false}
+        onChange={(e) => send({ type: 'countdown', on: e.target.checked })}
+      />
+      Contagem 3, 2, 1
+    </label>
+  )
+}
 export default function PlayGame({ s, send, offset }: Props & { offset: number }) {
   const round = s.round!
   const game = s.games.find((g) => g.id === round.game)!
   const timed = game.type === 'time-based'
   const duel = round.duel
-  const { pair, player, pending, remaining } = plan(s)
+  const { pair, players, pending, remaining, seats } = plan(s)
+  const solo = isSolo(s)
   const waiting = useWaiting(duel?.goAt, offset)
-  const individual = round.individual
+  const individual = !solo && !!round.size
+  const drawn = !!round.drawnAt
+  const populated = !solo && s.teams.some((t) => t.members.length > 0)
+  // Two whole teams always face each other, so there is nothing to draw.
+  const canDraw = s.teams.length > 2 || (individual && populated)
   const unassigned = s.members.filter((m) => !s.teams.some((t) => t.members.includes(m.id)))
 
   function award(podium = false) {
-    if (!pending || confirm('Ainda há participantes por jogar. Atribuir os pontos agora?'))
+    // Playing alone, people pick their games. Nobody has to join every one.
+    if (solo || !pending || confirm('Ainda há participantes por jogar. Atribuir os pontos agora?'))
       send({ type: 'award', podium })
   }
   const standings = rank(round.best, timed)
   if (duel) {
-    const done = Object.keys(duel.values).length === 2
+    const done = finished(duel)
     return (
       <div className="duel stack">
         <h2>{game.name}</h2>
@@ -82,7 +104,7 @@ export default function PlayGame({ s, send, offset }: Props & { offset: number }
               <div className="panel stack" key={id}>
                 <Badge team={team} />
                 <h2>{team.name}</h2>
-                <Player room={s} id={duel.players?.[id]} />
+                <Players room={s} ids={duel.players?.[id]} />
                 {timed ? (
                   id in duel.values ? (
                     <strong className="result">{clock(duel.values[id])}</strong>
@@ -204,11 +226,11 @@ export default function PlayGame({ s, send, offset }: Props & { offset: number }
             </div>
           ))}
           <div className="actions">
-            <button className={pending ? 'soft' : 'primary'} onClick={() => award()}>
+            <button className={pending && !solo ? 'soft' : 'primary'} onClick={() => award()}>
               <Trophy />
               Atribuir pontos
             </button>
-            {!pending && (
+            {(solo || !pending) && (
               <button className="soft" onClick={() => award(true)}>
                 Atribuir e abrir pódio
               </button>
@@ -216,25 +238,66 @@ export default function PlayGame({ s, send, offset }: Props & { offset: number }
           </div>
         </section>
       )}
-      <Heading title={standings.length ? 'Novo duelo' : 'Quem joga agora?'} />
-      {s.teams.length >= 2 && (
+      <Heading
+        title={solo ? 'Quem entra neste jogo?' : standings.length ? 'Novo duelo' : 'Quem joga agora?'}
+      />
+      {solo && s.teams.length >= 2 && (
         <section className="panel stack match-plan">
-          {!standings.length && s.teams.some((t) => t.members.length > 0) && (
+          <small>
+            Toca nas pessoas para as pôr ou tirar do jogo. Entram todas ao mesmo tempo e só elas ganham
+            pontos.
+          </small>
+          <div className="row wrap">
+            <b>
+              {pair.length} {pair.length === 1 ? 'pessoa' : 'pessoas'} no jogo
+            </b>
+            {(round.picked || drawn) && (
+              <button className="text" onClick={() => send({ type: 'autoPair' })}>
+                Voltar ao automático
+              </button>
+            )}
+          </div>
+          {s.teams.length > 2 && (
+            <>
+              <div className="line wrap">
+                {[2, 3, 4, 0]
+                  .filter((n) => n < s.teams.length)
+                  .map((n) => (
+                    <button
+                      key={n}
+                      className="pill"
+                      aria-label={n ? n + ' pessoas' : 'Todos'}
+                      aria-pressed={!round.picked || drawn ? seats === (n || s.teams.length) : false}
+                      onClick={() => send({ type: 'seats', seats: n })}
+                    >
+                      {n || 'Todos'}
+                    </button>
+                  ))}
+              </div>
+              <button className="soft" onClick={() => send({ type: 'draw' })}>
+                <Shuffle />
+                {drawn ? 'Sortear de novo' : 'Sortear quem joga'}
+              </button>
+              <small>O sorteio dá prioridade a quem jogou menos esta noite.</small>
+            </>
+          )}
+          <Count s={s} send={send} />
+        </section>
+      )}
+      {!solo && s.teams.length >= 2 && (
+        <section className="panel stack match-plan">
+          {!standings.length && populated && (
             <div className="line wrap">
-              <button
-                className="pill"
-                aria-pressed={!individual}
-                onClick={() => send({ type: 'individual', on: false })}
-              >
-                Equipa inteira
-              </button>
-              <button
-                className="pill"
-                aria-pressed={!!individual}
-                onClick={() => send({ type: 'individual', on: true })}
-              >
-                Um de cada vez
-              </button>
+              {([undefined, 1, 2] as const).map((size) => (
+                <button
+                  key={size ?? 0}
+                  className="pill"
+                  aria-pressed={round.size === size}
+                  onClick={() => send({ type: 'size', size })}
+                >
+                  {size ? ['Um', 'Dois'][size - 1] + ' de cada vez' : 'Equipa inteira'}
+                </button>
+              ))}
             </div>
           )}
           {!!unassigned.length && (
@@ -250,55 +313,65 @@ export default function PlayGame({ s, send, offset }: Props & { offset: number }
                   ? 'Todas as equipas já jogaram!'
                   : 'Todos já jogaram!'}
             </b>
-            {round.picked && (
+            {(round.picked || drawn) && (
               <button className="text" onClick={() => send({ type: 'autoPair' })}>
                 Voltar ao automático
               </button>
             )}
           </div>
           <small>
-            {round.picked ? 'Escolha manual.' : 'Confronto automático.'}{' '}
+            {drawn ? 'Sorteio feito.' : round.picked ? 'Escolha manual.' : 'Confronto automático.'}{' '}
             {s.teams.length > 2 ? 'Desmarca uma equipa para trocar. ' : ''}{' '}
             {individual
               ? 'Cada jogador tem a sua vez. As equipas mais pequenas repetem por turnos. '
               : ''}
             Conta o melhor resultado de cada equipa.
           </small>
-          <label className="line">
-            <input
-              type="checkbox"
-              checked={round.countdown !== false}
-              onChange={(e) => send({ type: 'countdown', on: e.target.checked })}
-            />
-            Contagem 3, 2, 1
-          </label>
+          {canDraw ? (
+            <button className="soft" onClick={() => send({ type: 'draw' })}>
+              <Shuffle />
+              {drawn ? 'Sortear de novo' : 'Sortear quem joga'}
+            </button>
+          ) : (
+            populated &&
+            !standings.length && (
+              <small>Para sortear quem joga, escolhe «Um de cada vez» ou «Dois de cada vez».</small>
+            )
+          )}
+          {canDraw && <small>O sorteio dá prioridade a quem jogou menos esta noite.</small>}
+          <Count s={s} send={send} />
         </section>
       )}
       {s.teams.length < 2 ? (
-        <button className="primary" onClick={() => send({ type: 'view', view: 'teams' })}>
-          Criar equipas
+        <button
+          className="primary"
+          onClick={() => send({ type: 'view', view: solo ? 'setup' : 'teams' })}
+        >
+          {solo ? 'Adicionar pessoas' : 'Criar equipas'}
         </button>
       ) : (
         <>
-          <div className="grid two">
+          <div className={'grid two' + (solo ? ' people' : '')}>
             {s.teams.map((t) => (
               <button
                 key={t.id}
                 className="panel choose"
                 aria-pressed={pair.includes(t.id)}
-                disabled={s.teams.length === 2 || (!pair.includes(t.id) && pair.length === 2)}
+                disabled={s.teams.length === 2 || (!solo && !pair.includes(t.id) && pair.length === 2)}
                 onClick={() => send({ type: 'pick', id: t.id })}
               >
                 <Badge team={t} />
                 <span className="team-choice">
                   {t.name}
-                  <Player room={s} id={player(t)} />
+                  <Players room={s} ids={players(t)} />
                   <small>
-                    {!remaining(t)
-                      ? 'Já jogou'
-                      : individual && t.members.length
-                        ? remaining(t) + ' por jogar'
-                        : 'Por jogar'}
+                    {solo
+                      ? !remaining(t) && 'Já jogou'
+                      : !remaining(t)
+                        ? 'Já jogou'
+                        : individual && t.members.length
+                          ? remaining(t) + ' por jogar'
+                          : 'Por jogar'}
                   </small>
                 </span>
                 {pair.includes(t.id) && <Check />}
@@ -307,7 +380,7 @@ export default function PlayGame({ s, send, offset }: Props & { offset: number }
           </div>
           <button
             className="primary next"
-            disabled={pair.length !== 2}
+            disabled={solo ? pair.length < 2 : pair.length !== 2}
             onClick={() => send({ type: 'start', teams: pair })}
           >
             <Play />

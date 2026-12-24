@@ -21,6 +21,7 @@ import {
 import { QRCodeSVG } from 'qrcode.react'
 import { useRoom, type Session } from './useRoom'
 import { type View } from './types'
+import { isSolo } from './game'
 import MemberManager from './components/MemberManager'
 import TeamManager, { ShuffleButton } from './components/TeamManager'
 import GameManager, { GameGrid } from './components/GameManager'
@@ -64,10 +65,12 @@ function Home({ s, send }: Props) {
               <Users />
               {s.members.length} {s.members.length === 1 ? 'jogador' : 'jogadores'}
             </span>
-            <span>
-              <Flag />
-              {s.teams.length} {s.teams.length === 1 ? 'equipa' : 'equipas'}
-            </span>
+            {!isSolo(s) && (
+              <span>
+                <Flag />
+                {s.teams.length} {s.teams.length === 1 ? 'equipa' : 'equipas'}
+              </span>
+            )}
             <span>
               <Gamepad2 />
               {s.games.length} {s.games.length === 1 ? 'jogo' : 'jogos'}
@@ -381,7 +384,7 @@ export default function App() {
                 onClick={() => {
                   if (
                     confirm(
-                      'Apagar jogadores, equipas, fotos, jogos e resultados e repor os quatro jogos de origem?',
+                      'Apagar jogadores, equipas, fotos, jogos e resultados e repor os jogos de origem?',
                     )
                   ) {
                     send({ type: 'reset' })

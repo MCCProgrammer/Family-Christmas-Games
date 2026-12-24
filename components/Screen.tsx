@@ -3,9 +3,9 @@ import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { Cast, Copy, Gamepad2, Snowflake, Wifi } from 'lucide-react'
 import type { Session } from '../useRoom'
-import { clock, rank, plan } from '../game'
+import { clock, isSolo, rank, plan } from '../game'
 import { Badge } from './Common'
-import { Timer, Player } from './PlayGame'
+import { Timer, Players } from './PlayGame'
 import Podium from './Podium'
 import Winter from './Winter'
 
@@ -100,7 +100,7 @@ export default function Screen({ session }: { session: Session }) {
   const title = {
     home: 'Jogos de Natal',
     setup: 'Quem joga?',
-    teams: 'Equipas',
+    teams: isSolo(s) ? 'Quem joga?' : 'Equipas',
     play: game?.name || 'Duelo',
     games: 'Jogos da noite',
     scoreboard: 'Classificação',
@@ -113,14 +113,14 @@ export default function Screen({ session }: { session: Session }) {
       return (
         <>
           {timed ? <Timer duel={duel} offset={offset} /> : <h2>{game?.scoreMetric || 'Pontos'}</h2>}
-          <div className="grid two live-pair">
+          <div className={'grid two live-pair' + (duel.teams.length > 2 ? ' crowded' : '')}>
             {duel.teams.map((id) => {
               const team = s.teams.find((t) => t.id === id)!
               return (
                 <div className="stack" key={id}>
                   <Badge team={team} />
                   <h2>{team.name}</h2>
-                  <Player room={s} id={duel.players?.[id]} />
+                  <Players room={s} ids={duel.players?.[id]} />
                   <strong>
                     {timed
                       ? id in duel.values
@@ -136,9 +136,9 @@ export default function Screen({ session }: { session: Session }) {
           </div>
         </>
       )
-    if (s.view === 'play' && results.length && !next?.pending && !s.round?.picked)
+    if (s.view === 'play' && results.length && !next?.announce)
       return (
-        <div className="stack tv-list">
+        <div className={'stack tv-list' + (results.length > 5 ? ' crowded' : '')}>
           {results.map((r) => {
             const team = s.teams.find((t) => t.id === r.teamId)!
             return (
@@ -158,15 +158,21 @@ export default function Screen({ session }: { session: Session }) {
     if (s.view === 'play')
       return (
         <>
-          <p>{results.length ? 'Próximo duelo' : game?.description}</p>
-          <div className="actions">
+          <p>
+            {s.round?.drawnAt
+              ? 'Sorteio feito! Jogam:'
+              : results.length
+                ? 'Próximo duelo'
+                : game?.description}
+          </p>
+          <div className={'actions' + (s.round?.drawnAt ? ' drawn' : '')} key={s.round?.drawnAt}>
             {s.teams
               .filter((t) => next?.pair.includes(t.id))
               .map((t) => (
                 <span className="line" key={t.id}>
                   <Badge team={t} />
                   {t.name}
-                  <Player room={s} id={next?.player(t)} />
+                  <Players room={s} ids={next?.players(t)} />
                 </span>
               ))}
           </div>
@@ -193,7 +199,7 @@ export default function Screen({ session }: { session: Session }) {
       )
     if (s.view === 'scoreboard' && sorted.length)
       return (
-        <div className="stack tv-list">
+        <div className={'stack tv-list' + (sorted.length > 5 ? ' crowded' : '')}>
           {sorted.map((t) => (
             <div className="row" key={t.id}>
               <span className="line">

@@ -12,7 +12,7 @@ test('quatro dashcams, direto, fotos e replays', async ({ playwright }, info) =>
   const errors: string[] = []
   try {
     const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } })
-    const url = 'http://localhost:3417/'
+    const url = 'http://localhost:' + (process.env.PORT || 3417) + '/'
     let creds: { tokens: Record<string, string>; cameraPort: number }
     tv.on('websocket', (ws) =>
       ws.on('framereceived', (frame) => {
@@ -23,8 +23,8 @@ test('quatro dashcams, direto, fotos e replays', async ({ playwright }, info) =>
     tv.on('pageerror', (e) => errors.push(String(e)))
     await tv.goto(url + '?tv')
     await expect(tv.locator('.screen')).toBeVisible()
-    expect(creds!.cameraPort).toBe(3860)
-    const secure = 'https://127.0.0.1:3860/'
+    expect(creds!.cameraPort).toBe(Number(process.env.PORT || 3417) + 443)
+    const secure = 'https://127.0.0.1:' + creds!.cameraPort + '/'
     await new Promise<void>((resolve, reject) => {
       const req = request(
         secure,

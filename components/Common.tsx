@@ -6,11 +6,12 @@ import Illustration from './Illustration'
 
 export type Props = { s: Room; send: Send }
 export function Badge({ team }: { team: Team }) {
-  return team.photo ? (
-    <img className="badge" src={team.photo} alt={team.name} />
+  const photo = team.photo ?? team.solo?.photo
+  return photo ? (
+    <img className="badge" src={photo} alt={team.name} />
   ) : (
     <span className="badge" style={{ background: teamColor(team.color) }}>
-      <Users />
+      {team.solo ? <span className="face">{team.solo.avatar}</span> : <Users />}
     </span>
   )
 }

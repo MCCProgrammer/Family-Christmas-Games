@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Camera, Clapperboard, Heart, Play, Trash2, Video, X } from 'lucide-react'
-import { clock } from '../game'
+import { clock, isSolo } from '../game'
 import { Badge, Heading } from './Common'
 import { camName } from './Dashcam'
 import { Photo } from './Photos'
@@ -229,9 +229,9 @@ export function Guest({ session }: { session: Session }) {
   const duel = s.round?.duel
   return (
     <>
-      <Heading title={game?.name || 'Apoia a tua equipa'} />
+      <Heading title={game?.name || (isSolo(s) ? 'Apoia a tua família' : 'Apoia a tua equipa')} />
       {duel && game?.type === 'time-based' && <Timer duel={duel} offset={offset} />}
-      {!s.teams.length && <p>À espera que sejam criadas equipas…</p>}
+      {!s.teams.length && <p>À espera dos jogadores…</p>}
       <div className="grid two">
         {s.teams.map((t) => (
           <article key={t.id} className="panel stack">
