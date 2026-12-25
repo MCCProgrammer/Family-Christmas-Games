@@ -36,30 +36,12 @@ export const suggestions: Game[] = [
       'Com 10 copos, constrói uma pirâmide de quatro andares e volta a empilhá-los. Ganha a equipa mais rápida.',
   },
   {
-    id: 'snow',
-    art: 'snow',
-    name: 'Bolas de neve',
-    type: 'points-only',
-    scoreMetric: 'Acertos',
-    description:
-      'Façam 10 bolas de papel. A dois passos de um balde, cada equipa tenta acertar o maior número de vezes.',
-  },
-  {
     id: 'gift',
     art: 'gift',
     name: 'Embrulho a dois',
     type: 'time-based',
     description:
       'Em pares, cada pessoa só pode usar uma mão. Embrulhem uma caixa e terminem com um laço. Ganha o par mais rápido.',
-  },
-  {
-    id: 'cookie',
-    art: 'cookie',
-    name: 'Bolacha na testa',
-    type: 'points-only',
-    scoreMetric: 'Bolachas',
-    description:
-      'Cada pessoa tenta levar uma bolacha da testa até à boca sem usar as mãos. Contem os sucessos de cada equipa em cinco tentativas.',
   },
   {
     id: 'swing',
@@ -106,15 +88,22 @@ export const suggestions: Game[] = [
       'Espalhem laços de presente na mesa. Com uma espátula em cada mão, levem-nos para uma taça sem lhes tocar com os dedos. Contem os laços que cada equipa apanha num minuto.',
   },
 ]
-const catalog = 2
+const catalog = 4
 export function fresh(): Room {
   return { view: 'home', members: [], teams: [], games: suggestions, history: [], clips: [], catalog }
 }
 // Rooms saved in the browser keep their own game list. Offer new suggestions once,
-// so a game deleted afterwards stays deleted.
+// so a game deleted afterwards stays deleted. Withdrawn games go too,
+// unless they already have results or are being played.
 export function upgrade(s: Room): Room {
   if ((s.catalog ?? 1) >= catalog) return settle(s)
-  const added = ['swing', 'flip', 'catch', 'gift', 'blow', 'bows']
+  const added = (s.catalog ?? 1) < 2 ? ['swing', 'flip', 'catch', 'gift', 'blow', 'bows'] : []
+  const kept = s.games.filter(
+    (g) =>
+      !['snow', 'cookie'].includes(g.id) ||
+      s.round?.game === g.id ||
+      s.history.some((h) => h.gameId === g.id),
+  )
   const known = new Set(s.games.flatMap((g) => [g.id, g.name.trim().toLowerCase()]))
   const games = suggestions.filter(
     (g) => added.includes(g.id) && !known.has(g.id) && !known.has(g.name.toLowerCase()),
@@ -130,7 +119,7 @@ export function upgrade(s: Room): Room {
         Object.entries(round.duel.players).map(([id, who]) => [id, [who].flat()]),
       ),
     }
-  return settle({ ...s, catalog, games: [...s.games, ...games], round: old && round })
+  return settle({ ...s, catalog, games: [...kept, ...games], round: old && round })
 }
 // Until someone creates a team, each person is a team of one.
 export const isSolo = (s: Room) => s.teams.every((t) => t.solo)

@@ -45,7 +45,7 @@ test('o tempo em pausa não conta e ninguém ganha sem terminar', () => {
 test('o melhor resultado mantém-se no histórico e o empate vale pontos iguais', () => {
   let s = organized()
   const teams = s.teams.map((t) => t.id)
-  s = change(s, { type: 'select', id: 'snow' })
+  s = change(s, { type: 'select', id: 'swing' })
   s = change(s, { type: 'countdown', on: false })
   for (const value of [8, 2]) {
     s = change(s, { type: 'start', teams })
@@ -97,7 +97,7 @@ test('a partida é comum, bloqueia chegadas e pontos prematuros e permite uma se
   assert.equal(s.round!.duel!.started, 8000)
   assert.deepEqual(s.round!.duel!.values, {})
   s = change(s, { type: 'discard' })
-  s = change(s, { type: 'select', id: 'snow' })
+  s = change(s, { type: 'select', id: 'swing' })
   s = change(s, { type: 'start', teams }, 100)
   assert.equal(change(s, { type: 'step', id: teams[0], delta: 1 }, 3000), s)
   assert.equal(change(s, { type: 'save' }, 3000), s)
@@ -105,7 +105,7 @@ test('a partida é comum, bloqueia chegadas e pontos prematuros e permite uma se
 })
 
 test('cada pessoa joga antes de repetir no seu grupo e o cancelamento não gasta uma vez', () => {
-  let s = change(organized(), { type: 'select', id: 'snow' })
+  let s = change(organized(), { type: 'select', id: 'swing' })
   s = change(s, { type: 'size', size: 1 })
   const first = plan(s).pair
   s = change(s, { type: 'start', teams: first })
@@ -134,7 +134,7 @@ test('o plano inclui equipas ímpares, aceita trocas e muda o adversário entre 
   for (const n of [3, 4, 5, 6]) {
     let s = fresh()
     for (let i = 0; i < n; i++) s = change(s, { type: 'team', name: 'Grupo ' + i, color: '#c34540' })
-    s = change(s, { type: 'select', id: 'snow' })
+    s = change(s, { type: 'select', id: 'swing' })
     const first = plan(s).pair
     s = change(s, { type: 'pick', id: first[0] })
     assert.equal(plan(s).pair.length, 1)
@@ -168,10 +168,10 @@ test('o sorteio escolhe quem jogou menos em toda a noite e mantém-se até guard
       ids.map((id) => s.plays?.[id] ?? 0).sort((a, b) => a - b)[n - 1]
     // One duel per game, so only the totals of the night can keep it fair.
     for (const [game, size] of [
-      ['snow', 1],
+      ['swing', 1],
       ['flip', 2],
       ['bows', 1],
-      ['snow', 2],
+      ['swing', 2],
       ['catch', 1],
     ] as const) {
       s = change(s, { type: 'select', id: game })
@@ -218,11 +218,11 @@ test('uma sala antiga recebe os novos jogos uma só vez e mantém a partida em c
   const old = {
     ...fresh(),
     catalog: undefined,
-    games: suggestions.filter((g) => ['cups', 'snow'].includes(g.id)),
-    round: { game: 'snow', best: {}, individual: true, duel: { players: { a: 'x' } } },
+    games: suggestions.filter((g) => ['cups', 'bows'].includes(g.id)),
+    round: { game: 'bows', best: {}, individual: true, duel: { players: { a: 'x' } } },
   } as unknown as ReturnType<typeof fresh>
   let s = upgrade(old)
-  assert.equal(s.games.length, 8)
+  assert.equal(s.games.length, 7)
   assert.equal(s.round!.size, 1)
   assert.deepEqual(s.round!.duel!.players, { a: ['x'] })
   s = change(s, { type: 'remove', group: 'games', id: 'blow' })
@@ -230,7 +230,7 @@ test('uma sala antiga recebe os novos jogos uma só vez e mantém a partida em c
   const own = {
     ...old,
     round: undefined,
-    games: [{ ...suggestions[2], id: 'meu', name: 'embrulho a dois' }],
+    games: [{ ...suggestions.find((g) => g.id === 'gift')!, id: 'meu', name: 'embrulho a dois' }],
   }
   assert.equal(upgrade(own).games.filter((g) => g.name.toLowerCase() === 'embrulho a dois').length, 1)
 })
@@ -266,7 +266,7 @@ test('sem equipas cada pessoa joga por si e só ganha pontos quem entra no jogo'
     [0, 2, 1, 0, 4],
   )
   // The next draw starts with whoever stayed out.
-  s = change(s, { type: 'select', id: 'snow' })
+  s = change(s, { type: 'select', id: 'swing' })
   s = change(s, { type: 'draw' })
   assert.deepEqual([...plan(s).pair].sort(), [ids[0], ids[3]].sort())
 })
@@ -275,7 +275,7 @@ test('as pessoas acompanham a sala: foto, saída, jogo em curso e passagem a equ
   const [a, b] = s.members
   s = change(s, { type: 'memberPhoto', id: a.id, photo: 'data:image/jpeg;base64,abc=' })
   assert.equal(s.teams[0].solo!.photo, 'data:image/jpeg;base64,abc=')
-  s = change(s, { type: 'select', id: 'snow' })
+  s = change(s, { type: 'select', id: 'swing' })
   for (const action of [
     { type: 'remove', group: 'members', id: a.id },
     { type: 'team', name: 'Renas', color: '#c34540' },
@@ -330,7 +330,7 @@ test('mudar o nome mantém pontos, histórico, foto, equipa e o jogo em curso', 
   const { id } = s.members[0]
   s = change(s, { type: 'memberPhoto', id, photo })
   const ids = s.teams.map((t) => t.id)
-  s = change(s, { type: 'select', id: 'snow' })
+  s = change(s, { type: 'select', id: 'swing' })
   s = change(s, { type: 'start', teams: ids }, 0)
   s = change(s, { type: 'save' }, 4000)
   s = change(s, { type: 'award' }, 5000)
@@ -350,4 +350,17 @@ test('mudar o nome mantém pontos, histórico, foto, equipa e o jogo em curso', 
   const teams = change(organized(), { type: 'rename', id: 'x', name: 'Y' })
   const renamed = change(teams, { type: 'rename', id: teams.members[0].id, name: 'Y' })
   assert.deepEqual(renamed.teams, teams.teams)
+})
+
+test('as bolas de neve e a bolacha saem das salas guardadas, exceto se já tiverem resultados', () => {
+  const snow = { id: 'snow', name: 'Bolas de neve', type: 'points-only' as const, description: '' }
+  const saved = { ...fresh(), catalog: 3, games: [snow, { ...snow, id: 'cookie' }, suggestions[0]] }
+  const s = upgrade(saved)
+  assert.deepEqual(s.games, [suggestions[0]])
+  assert.equal(upgrade(s), s)
+  const team = change(saved, { type: 'team', name: 'Renas', color: '#c34540' })
+  const history = [{ gameId: 'snow', teamId: team.teams[0].id, points: 3, timestamp: 1 }]
+  const used = upgrade({ ...team, history })
+  assert.deepEqual([used.games, used.history], [[snow, suggestions[0]], history])
+  assert.equal(upgrade({ ...saved, round: { game: 'snow', best: {} } }).games.length, 2)
 })
