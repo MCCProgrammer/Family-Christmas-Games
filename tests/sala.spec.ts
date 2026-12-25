@@ -354,20 +354,20 @@ test('equipas: o programa roda os jogos e o embrulho junta pares mistos', async 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.screenshot({ path: info.outputPath('program-phone.png') })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.getByRole('button', { name: /^Embrulho a dois/ }).click()
+  await page.getByRole('button', { name: /^Embrulho a dois/ }).first().click()
   await page.screenshot({ path: info.outputPath('gift-phone.png'), fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.getByLabel('Contagem 3, 2, 1').click()
   await page.getByText('Iniciar cronómetro').click()
-  await expect(screen.locator('.screen .live-pair > div')).toHaveCount(3)
+  await expect(screen.locator('.screen .live-pair > div')).toHaveCount(2)
   await screen.screenshot({ path: info.outputPath('gift-tv.png') })
   await page.screenshot({ path: info.outputPath('gift.png') })
-  for (let i = 0; i < 3; i++) await page.getByText('Terminou!').first().click()
+  for (let i = 0; i < 2; i++) await page.getByText('Terminou!').first().click()
   await page.getByText('Guardar resultados').click()
-  // Three mixed pairs give 3, 2 and 1 points to both teams.
+  // Two mixed pairs give 3 and 1 points to both teams.
   await page.getByRole('button', { name: 'Classificação', exact: true }).click()
-  await expect(page.locator('.position b')).toHaveText(['6 pts', '6 pts'])
+  await expect(page.locator('.position b')).toHaveText(['4 pts', '4 pts'])
   await page.screenshot({ path: info.outputPath('scores.png'), fullPage: true })
   await page.getByRole('button', { name: 'Início', exact: true }).click()
   await page.getByRole('button', { name: 'Continuar a jogar' }).click()
@@ -436,6 +436,7 @@ test('só com pessoas, joga o programa todo e chega à final surpresa', async ({
   await screen.screenshot({ path: info.outputPath('complete-tv.png') })
   await page.screenshot({ path: info.outputPath('complete.png') })
   await button('Classificação').click()
+  await expect(page.locator('.position')).toHaveCount(6)
   const rows = await page.locator('.position').allInnerTexts()
   const board = rows.map((row) => ({
     name: order.find((name) => row.includes(name))!,

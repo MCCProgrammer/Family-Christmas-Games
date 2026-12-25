@@ -72,7 +72,7 @@ export const games: Game[] = [
     name: 'Embrulho a dois',
     type: 'time-based',
     description:
-      'Em pares, cada pessoa só pode usar uma mão. Embrulhem uma caixa e terminem com um laço. Os dois do par ganham os mesmos pontos.',
+      'Dois pares, um contra o outro. Cada pessoa só pode usar uma mão. Embrulhem uma caixa e terminem com um laço. Os dois do par ganham os mesmos pontos.',
   },
 ]
 export const gameOf = (m?: Match) => games.find((g) => g.id === m?.game)

@@ -1,6 +1,6 @@
 import type { Match, Room, Team } from './types'
 
-const tries = 120
+const tries = 200
 
 // Until someone creates a team, each person is a team of one.
 export const isSolo = (s: Room) => s.teams.every((t) => t.solo)
@@ -36,16 +36,9 @@ function couples(pending: string[], team: Roster, load: Map<string, number>, all
   for (let [a, b] = largest(); b; [a, b] = largest()) pairs.push([a.pop()!, b.pop()!])
   const rest = largest()[0] ?? []
   const extra = new Map(load)
-  if (rest.length) {
-    const host = allies
-      ? pairs.length > 1 && (rest.length === 1 || (pairs.length + rest.length) % 2)
-        ? pairs[0]
-        : undefined
-      : rest.length === 1
-        ? pairs.find((p) => p.every((id) => team.get(id) !== team.get(rest[0])))
-        : undefined
-    host?.push(rest.pop()!)
-  }
+  // Pairs for the gift always have two people, so only one-to-one games make a three.
+  if (!allies && rest.length === 1)
+    pairs.find((p) => p.every((id) => team.get(id) !== team.get(rest[0])))?.push(rest.pop()!)
   function partner(id?: string) {
     const used = allies ? pairs.flat() : []
     const free = [...team.keys()].filter((x) => x !== id && (!id || team.get(x) !== team.get(id)))
@@ -54,7 +47,7 @@ function couples(pending: string[], team: Roster, load: Map<string, number>, all
     return found
   }
   for (const id of rest) pairs.push([id, partner(id)])
-  if (allies && pairs.length === 1) {
+  if (allies && pairs.length % 2) {
     const first = partner()
     pairs.push([first, partner(first)])
   }
@@ -69,22 +62,25 @@ function matches(
   const id = () => Math.random().toString(36).slice(2, 12)
   const pairs = couples(pending, team, load, game === 'gift')
   if (game !== 'gift') return pairs.map((p) => ({ id: id(), game, sides: p.map((who) => [who]) }))
+  // Two pairs at a time, and nobody can be in both.
   const result: Match[] = []
-  while (pairs.length)
-    result.push({ id: id(), game, sides: pairs.splice(0, pairs.length === 3 ? 3 : 2) })
-  return result.every(
-    (m) => m.sides.length > 1 && new Set(m.sides.flat()).size === m.sides.flat().length,
-  )
-    ? result
-    : null
+  const left = shuffled(pairs)
+  while (left.length) {
+    const first = left.pop()!
+    const other = left.findIndex((p) => !p.some((who) => first.includes(who)))
+    if (other < 0) return null
+    result.push({ id: id(), game, sides: [first, ...left.splice(other, 1)] })
+  }
+  return result
 }
 const opponents = (m: Match) =>
   m.sides.flatMap((side, i) =>
     m.sides.slice(i + 1).flatMap((other) => side.flatMap((a) => other.map((b) => [a, b].sort().join()))),
   )
 
-// Each person plays each game once. Among many draws, keep the one that is most even
-// and repeats the fewest opponents.
+// Each person plays each game once. Whoever repeats the gift to complete two pairs sits out
+// another game, so that everyone plays the same number of times. Among many draws, keep the
+// one that is most even and repeats the fewest opponents.
 export function schedule(s: Room, games: string[], done: Match[] = []): Match[] {
   const team = roster(s)
   let best: Match[] = []
@@ -95,9 +91,21 @@ export function schedule(s: Room, games: string[], done: Match[] = []): Match[] 
     const queue: Match[] = []
     let missing = 0
     for (const m of done) for (const key of opponents(m)) met.set(key, (met.get(key) ?? 0) + 1)
-    for (const game of shuffled(games)) {
+    const spared = new Set<string>()
+    const spare = Math.random() < 0.8
+    function rest() {
+      for (const id of team.keys()) {
+        const played = [...done, ...queue].filter((m) => m.sides.flat().includes(id)).map((m) => m.game)
+        const repeated = played.length - new Set(played).size
+        const open = shuffled(games.filter((g) => g !== 'gift' && !played.includes(g)))
+        for (const game of open.slice(0, repeated)) spared.add(game + id)
+      }
+    }
+    const order = shuffled(games).sort((a, b) => +(b === 'gift') - +(a === 'gift'))
+    for (const [n, game] of order.entries()) {
+      if (spare && n === (order[0] === 'gift' ? 1 : 0)) rest()
       const played = new Set(done.filter((m) => m.game === game).flatMap((m) => m.sides.flat()))
-      const pending = [...team.keys()].filter((id) => !played.has(id))
+      const pending = [...team.keys()].filter((id) => !played.has(id) && !spared.has(game + id))
       const found = pending.length ? matches(game, pending, team, load) : []
       if (!found) missing++
       for (const m of found ?? []) {
@@ -107,7 +115,11 @@ export function schedule(s: Room, games: string[], done: Match[] = []): Match[] 
       }
     }
     const squares = (n: Iterable<number>) => [...n].reduce((sum, x) => sum + x * x, 0)
-    const cost = missing * 1e6 + squares(load.values()) * 10 + squares(met.values())
+    const cost =
+      missing * 1e6 +
+      squares(load.values()) * 10 +
+      squares(met.values()) +
+      queue.filter((m) => m.sides.length > 2).length * 30
     if (cost < lowest) {
       lowest = cost
       best = queue

@@ -48,15 +48,17 @@ test('sozinhos: todos jogam cada jogo uma vez, com os jogos sempre a rodar', () 
   for (const n of [4, 5, 6, 7, 8, 9, 10, 13, 18]) {
     const s = family(n)
     const queue = schedule(s, all)
-    for (const game of all) {
-      const people = queue.filter((m) => m.game === game).flatMap((m) => m.sides.flat())
-      assert.equal(people.length, n, `${game} com ${n}`)
-      assert.equal(new Set(people).size, n)
+    // Everyone plays six times. Only those who repeat the gift miss another game.
+    assert.deepEqual([...new Set(turns(s, queue).values())], [6], `${n} pessoas`)
+    for (const { id } of s.members) {
+      const played = queue.filter((m) => m.sides.flat().includes(id)).map((m) => m.game)
+      assert.ok(played.includes('gift'))
+      assert.equal(new Set(played).size, 6 - (played.filter((g) => g === 'gift').length - 1))
     }
     assert.equal(repeats(queue), 0)
     for (const m of queue) {
-      assert.ok(m.sides.length === 2 || m.sides.length === 3)
-      for (const side of m.sides) assert.ok(m.game === 'gift' ? side.length >= 2 : side.length === 1)
+      assert.ok(m.sides.length === 2 || (m.sides.length === 3 && m.game !== 'gift' && n % 2))
+      for (const side of m.sides) assert.ok(side.length === (m.game === 'gift' ? 2 : 1))
     }
   }
 })
@@ -90,6 +92,11 @@ test('em equipas: só se defrontam equipas diferentes e os pares são mistos', (
       sizes.join(),
     )
     for (const m of queue) {
+      if (m.game === 'gift')
+        assert.deepEqual(
+          m.sides.map((side) => side.length),
+          [2, 2],
+        )
       if (m.game === 'gift')
         for (const side of m.sides) assert.ok(new Set(side.map((id) => team.get(id))).size > 1)
       else assert.equal(new Set(m.sides.flat().map((id) => team.get(id))).size, m.sides.length)
@@ -168,8 +175,11 @@ test('quem chega a meio entra no programa e quem sai deixa de aparecer', () => {
   assert.deepEqual(s.program!.done, done)
   s = change(s, { type: 'cancel' })
   const list = [...done, ...s.program!.queue]
-  for (const m of s.members)
-    for (const game of all) assert.ok(list.some((x) => x.game === game && x.sides.flat().includes(m.id)))
+  // Everyone still gets the gift, and at most the games missed by repeating a match.
+  for (const { id } of s.members) {
+    const played = list.filter((m) => m.sides.flat().includes(id)).map((m) => m.game)
+    assert.ok(played.includes('gift') && played.length >= 6)
+  }
   const counts = [...turns(s, list).values()]
   assert.ok(Math.min(...counts) >= 6 && Math.max(...counts) <= 9, counts.join())
   const { id } = s.members[0]

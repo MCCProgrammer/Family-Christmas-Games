@@ -35,9 +35,9 @@ Esta é a versão simples. Os seis jogos já estão definidos e a aplicação fa
 ### Como é feito o programa
 
 - Cada pessoa joga cada jogo uma vez. Os jogos vão rodando, os adversários mudam e evita-se que alguém jogue duas partidas seguidas.
-- Com um número ímpar de pessoas, uma das partidas é a três. Se as equipas tiverem tamanhos diferentes e não houver outra forma, quem jogou menos repete.
+- Com um número ímpar de pessoas, algumas partidas são a três. Se as equipas tiverem tamanhos diferentes e não houver outra forma, quem jogou menos repete.
 - Em equipas, só se defrontam pessoas de equipas diferentes.
-- No **Embrulho a dois**, cada par junta pessoas de equipas diferentes. Os dois ganham os mesmos pontos, cada um para a sua equipa. Precisa de quatro pessoas. Com menos, ou se não der para formar dois pares mistos, fica de fora.
+- O **Embrulho a dois** é sempre entre dois pares. Se as pessoas não derem para pares certos, alguém repete o embrulho e fica de fora de outro jogo, para todos jogarem o mesmo número de vezes. Cada par junta pessoas de equipas diferentes. Os dois ganham os mesmos pontos, cada um para a sua equipa. Precisa de quatro pessoas. Com menos, ou se não der para formar dois pares mistos, fica de fora.
 - Quem chegar ou sair a meio altera só as partidas por jogar.
 - **Deixar para depois** passa a partida para o fim. Em **Jogos**, toca numa partida para a jogar já. **Refazer programa** permite mudar os jogos e sortear tudo de novo, sem perder os pontos.
 
